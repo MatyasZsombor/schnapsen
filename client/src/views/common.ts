@@ -33,7 +33,7 @@ export function sponsorBanner(sponsor: Sponsor): HTMLElement {
     h(
       "div",
       { class: "sponsor-text" },
-      h("a", { href: `#/v/${sponsor.venueSlug}`, class: "sponsor-name" }, sponsor.venueName),
+      h("strong", { class: "sponsor-name" }, sponsor.venueName),
       sponsor.tagline ? h("span", null, sponsor.tagline) : null,
     ),
     sponsor.link

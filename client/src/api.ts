@@ -1,5 +1,6 @@
 import type { Deck, Rules } from "../../server/src/game/rules";
 import { ColyseusSDK } from "@colyseus/sdk";
+import { checkinFor } from "./area";
 import type server from "../../server/src/app.config";
 
 export interface User {
@@ -10,6 +11,8 @@ export interface User {
   losses: number;
   /** Empty for older accounts that have not added one yet. */
   email: string;
+  /** Management account of a Wirtshaus: manages, never plays. */
+  owner: boolean;
 }
 
 export interface VenueSummary {
@@ -29,6 +32,8 @@ export interface Venue extends VenueSummary {
   /** House rules and deck for every table at the venue. */
   settings: { rules: Rules; preset: string; deck: Deck };
   isOwner: boolean;
+  /** Secret for the QR code; only the owner gets it. */
+  accessKey: string;
 }
 
 export interface Sponsor {
@@ -90,6 +95,11 @@ export async function api<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (session.token) headers.Authorization = `Bearer ${session.token}`;
+  // Proof of the QR scan in the pub, for the Wirtshaus area.
+  const venue = /^\/(?:venues\/([^/?]+)|tables\?venue=([^&]+))/.exec(path);
+  const slug = venue ? decodeURIComponent(venue[1] ?? venue[2]) : "";
+  const checkin = slug ? checkinFor(slug) : undefined;
+  if (checkin) headers["X-Checkin"] = checkin.token;
   let body: BodyInit | undefined;
   if (init.raw) {
     headers["Content-Type"] = init.raw.type;

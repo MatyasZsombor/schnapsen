@@ -8,7 +8,10 @@ import {
   MIN_PASSWORD,
   USERNAME_PATTERN,
   consumeResetToken,
+  createCheckin,
   createResetToken,
+  endCheckins,
+  hasCheckin,
   createSession,
   deleteSession,
   deleteUserSessions,
@@ -27,7 +30,15 @@ import {
   stripe,
   uploadsDir,
 } from "../config.js";
-import { db, findUserById, findVenueBySlug, now, type UserRow, type VenueRow } from "../db.js";
+import {
+  db,
+  findUserById,
+  findVenueBySlug,
+  newAccessKey,
+  now,
+  type UserRow,
+  type VenueRow,
+} from "../db.js";
 import { parseDeck, parseRules, parseSettings, presetOf } from "../game/rules.js";
 import { stripeRequest, verifyStripeSignature } from "./stripe.js";
 import type { TableMetadata } from "../rooms/SchnapsenRoom.js";
@@ -67,6 +78,20 @@ const text = (value: unknown, max: number) =>
 function requireUser(req: Request): UserRow {
   if (!req.user) throw new HttpError(401, "login_required");
   return req.user;
+}
+
+/** Only management accounts own Wirtshäuser. */
+function requireManager(req: Request): UserRow {
+  const user = requireUser(req);
+  if (user.role !== "venue") throw new HttpError(403, "player_account");
+  return user;
+}
+
+function checkVenueCount(user: UserRow) {
+  const owned = db()
+    .prepare("SELECT COUNT(*) AS n FROM venues WHERE owner_id = ?")
+    .get(user.id) as { n: number };
+  if (owned.n >= 5) throw new HttpError(400, "too_many_venues");
 }
 
 function ownedVenue(req: Request): VenueRow {
@@ -129,6 +154,8 @@ function venueDetails(venue: VenueRow, viewer?: UserRow) {
     description: venue.description,
     tagline: venue.tagline,
     link: venue.link,
+    // The secret for the QR code; only the owner gets it.
+    accessKey: isOwner ? venue.access_key : "",
     // Owners always see their art (to preview it); guests only while the plan is active.
     cardBack: venue.sponsor === 1 || isOwner ? (venue.card_back ?? "") : "",
     background: venue.sponsor === 1 || isOwner ? (venue.background ?? "") : "",
@@ -192,10 +219,12 @@ async function readAccount(body: unknown): Promise<NewAccount> {
   return { username, email, hash: await hashPassword(password) };
 }
 
-function insertAccount(account: NewAccount): UserRow {
+function insertAccount(account: NewAccount, role: UserRow["role"] = "player"): UserRow {
   const result = db()
-    .prepare("INSERT INTO users (username, email, password_hash, created_at) VALUES (?, ?, ?, ?)")
-    .run(account.username, account.email, account.hash, now());
+    .prepare(
+      "INSERT INTO users (username, email, password_hash, created_at, role) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(account.username, account.email, account.hash, now(), role);
   return findUserById(Number(result.lastInsertRowid))!;
 }
 
@@ -222,9 +251,18 @@ function insertVenue(ownerId: number, venue: NewVenue): VenueRow {
   const slug = uniqueSlug(venue.name);
   db()
     .prepare(
-      "INSERT INTO venues (owner_id, slug, name, city, address, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO venues (owner_id, slug, name, city, address, description, created_at, access_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .run(ownerId, slug, venue.name, venue.city, venue.address, venue.description, now());
+    .run(
+      ownerId,
+      slug,
+      venue.name,
+      venue.city,
+      venue.address,
+      venue.description,
+      now(),
+      newAccessKey(),
+    );
   return findVenueBySlug(slug)!;
 }
 
@@ -475,50 +513,33 @@ export function createApiRouter() {
 
   // Venues (Wirtshäuser).
 
-  api.get(
-    "/venues",
-    route((req) => {
-      const q = `%${text(req.query.q, 60)}%`;
-      const rows = db()
-        .prepare(
-          "SELECT * FROM venues WHERE name LIKE ? OR city LIKE ? ORDER BY sponsor DESC, name LIMIT 100",
-        )
-        .all(q, q) as unknown as VenueRow[];
-      return rows.map(venueSummary);
-    }),
-  );
-
   api.post(
     "/venues",
     route((req) => {
-      const user = requireUser(req);
+      const user = requireManager(req);
       const venue = readVenue(req.body);
-      const owned = db()
-        .prepare("SELECT COUNT(*) AS n FROM venues WHERE owner_id = ?")
-        .get(user.id) as { n: number };
-      if (owned.n >= 5) throw new HttpError(400, "too_many_venues");
+      checkVenueCount(user);
       return venueDetails(insertVenue(user.id, venue), user);
     }),
   );
 
-  // Registration for a Wirtshaus: the venue and, without a login, its owner's
-  // account in one step. The account works for normal play as well.
+  // Registration for a Wirtshaus: the venue and, without a login, a new
+  // management account in one step. Management accounts cannot play, and
+  // player accounts cannot own a Wirtshaus.
   api.post(
     "/venues/register",
     route(async (req) => {
       const venue = readVenue(req.body?.venue);
       if (req.user) {
-        const owned = db()
-          .prepare("SELECT COUNT(*) AS n FROM venues WHERE owner_id = ?")
-          .get(req.user.id) as { n: number };
-        if (owned.n >= 5) throw new HttpError(400, "too_many_venues");
-        return { venue: venueDetails(insertVenue(req.user.id, venue), req.user) };
+        const user = requireManager(req);
+        checkVenueCount(user);
+        return { venue: venueDetails(insertVenue(user.id, venue), user) };
       }
       rateLimit(req);
       const account = await readAccount(req.body?.account);
       db().exec("BEGIN");
       try {
-        const user = insertAccount(account);
+        const user = insertAccount(account, "venue");
         const created = insertVenue(user.id, venue);
         db().exec("COMMIT");
         return {
@@ -538,6 +559,12 @@ export function createApiRouter() {
     route((req) => {
       const venue = findVenueBySlug(String(req.params.slug));
       if (!venue) throw new HttpError(404, "venue_not_found");
+      // Only the owner and guests who scanned the QR code in the pub see the
+      // venue's own area.
+      const isOwner = req.user?.id === venue.owner_id;
+      if (!isOwner && !hasCheckin(req.header("x-checkin"), venue.id)) {
+        throw new HttpError(403, "checkin_required");
+      }
       const leaderboard = db()
         .prepare(
           `SELECT u.username, COUNT(*) AS wins FROM matches m JOIN users u ON u.id = m.winner_id
@@ -545,6 +572,31 @@ export function createApiRouter() {
         )
         .all(venue.id);
       return { venue: venueDetails(venue, req.user), leaderboard };
+    }),
+  );
+
+  // Scanning the QR code in the pub: the key from the code gives a check-in
+  // for one evening.
+  api.post(
+    "/venues/:slug/checkin",
+    route((req) => {
+      rateLimit(req, 30, 15 * 60_000, "checkin");
+      const venue = findVenueBySlug(String(req.params.slug));
+      const key = text(req.body?.key, 100);
+      if (!venue || !key || key !== venue.access_key) throw new HttpError(403, "invalid_qr");
+      const { token, expiresAt } = createCheckin(venue.id);
+      return { checkin: token, expiresAt, name: venue.name };
+    }),
+  );
+
+  // A new QR code, for example when the old one was shared outside the pub.
+  api.post(
+    "/venues/:slug/key",
+    route((req) => {
+      const venue = ownedVenue(req);
+      db().prepare("UPDATE venues SET access_key = ? WHERE id = ?").run(newAccessKey(), venue.id);
+      endCheckins(venue.id);
+      return venueDetails(findVenueBySlug(venue.slug)!, req.user);
     }),
   );
 
@@ -640,6 +692,12 @@ export function createApiRouter() {
     "/tables",
     route(async (req) => {
       const venue = text(req.query.venue, 60);
+      if (venue) {
+        const row = findVenueBySlug(venue);
+        if (!row || !hasCheckin(req.header("x-checkin"), row.id)) {
+          throw new HttpError(403, "checkin_required");
+        }
+      }
       const rooms = await matchMaker.query({ name: "schnapsen" });
       return rooms
         .filter((room) => {
@@ -693,6 +751,8 @@ export function createApiRouter() {
         venue = findVenueBySlug(text(req.body?.venue, 60));
         if (!venue || venue.owner_id !== user.id) throw new HttpError(403, "not_owner");
         if (venue.sponsor) throw new HttpError(400, "already_active");
+      } else if (user.role === "venue") {
+        throw new HttpError(403, "owner_account");
       } else if (user.pro) {
         throw new HttpError(400, "already_active");
       }

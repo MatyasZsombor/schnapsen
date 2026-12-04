@@ -179,10 +179,14 @@ export function accountView(root: HTMLElement) {
 
   mount(
     root,
-    pageTitle(t("accountTitle"), user.username),
-    h("div", { class: "grid two" }, stats, pro),
+    pageTitle(
+      t("accountTitle"),
+      user.owner ? t("ownerAccount", { name: user.username }) : user.username,
+    ),
+    // Management accounts do not play: no results and no Pro.
+    user.owner ? null : h("div", { class: "grid two" }, stats, pro),
     security,
-    venues,
+    user.owner ? venues : null,
     h(
       "button",
       {

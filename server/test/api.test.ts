@@ -37,6 +37,21 @@ async function call(path: string, init: { method?: string; body?: unknown; token
   return { status: response.status, body: await response.json() };
 }
 
+/** A management account for a Wirtshaus (made with the Wirtshaus registration). */
+async function registerOwner(username: string, venue = `${username} Haus`) {
+  const res = await call("/venues/register", {
+    body: {
+      venue: { name: venue },
+      account: {
+        username,
+        email: `${username.toLowerCase()}@example.at`,
+        password: "geheim123",
+      },
+    },
+  });
+  return { token: res.body.token as string, slug: res.body.venue.slug as string };
+}
+
 async function register(username: string) {
   const res = await call("/auth/register", {
     body: { username, email: `${username.toLowerCase()}@example.at`, password: "geheim123" },
@@ -191,20 +206,62 @@ describe("Wirtshaus registration", () => {
     expect((await call("/venues/halbes-haus")).status).toBe(404);
   });
 
-  it("adds a venue to a logged-in account", async () => {
-    const token = await register("Zweitwirt");
+  it("adds more venues to a management account, never to a player", async () => {
+    const { token } = await registerOwner("Zweitwirt");
     const res = await call("/venues/register", {
       token,
       body: { venue: { name: "Zweites Haus" } },
     });
     expect(res.status).toBe(200);
     expect(res.body.token).toBeUndefined();
+
+    const player = await register("Nurspieler");
+    const refused = await call("/venues/register", {
+      token: player,
+      body: { venue: { name: "Spielerhaus" } },
+    });
+    expect(refused.body.error).toBe("player_account");
+  });
+
+  it("keeps management accounts away from playing and Pro", async () => {
+    const { token } = await registerOwner("Verwalter");
+    expect((await call("/me", { token })).body.user.owner).toBe(true);
+    const pro = await call("/billing/checkout", { token, body: { plan: "pro" } });
+    expect(pro.body.error).toBe("owner_account");
+  });
+
+  it("opens the Wirtshaus area only with the key from the QR code", async () => {
+    const { token: owner, slug } = await registerOwner("QrWirt", "Gasthaus Qr");
+    const guest = await register("QrGast");
+    expect((await call(`/venues/${slug}`, { token: guest })).body.error).toBe("checkin_required");
+    expect((await call(`/tables?venue=${slug}`, { token: guest })).status).toBe(403);
+
+    const key = (await call(`/venues/${slug}`, { token: owner })).body.venue.accessKey;
+    expect(key).toBeTruthy();
+    const wrong = await call(`/venues/${slug}/checkin`, { body: { key: "falsch" } });
+    expect(wrong.body.error).toBe("invalid_qr");
+    const scan = await call(`/venues/${slug}/checkin`, { body: { key } });
+    expect(scan.body.name).toBe("Gasthaus Qr");
+
+    const withCheckin = (path: string) =>
+      fetch(base + path, {
+        headers: { Authorization: `Bearer ${guest}`, "X-Checkin": scan.body.checkin },
+      });
+    const details = await withCheckin(`/venues/${slug}`);
+    expect(details.status).toBe(200);
+    expect((await details.json()).venue.accessKey).toBe("");
+    // (The table list itself needs the game server, which this test does not start.)
+    expect((await withCheckin(`/tables?venue=${slug}`)).status).not.toBe(403);
+
+    // A new QR code ends every earlier scan.
+    await call(`/venues/${slug}/key`, { token: owner, body: {} });
+    expect((await withCheckin(`/venues/${slug}`)).status).toBe(403);
   });
 });
 
 describe("venues", () => {
   it("creates a venue, edits it, and only the owner may", async () => {
-    const owner = await register("Wirtin");
+    const { token: owner } = await registerOwner("Wirtin");
     const guest = await register("Gast");
     const created = await call("/venues", {
       token: owner,
@@ -240,7 +297,7 @@ describe("venues", () => {
   });
 
   it("accepts real images only, from the owner", async () => {
-    const owner = await register("Wirt2");
+    const { token: owner } = await registerOwner("Wirt2");
     const { body: venue } = await call("/venues", { token: owner, body: { name: "Beisl" } });
     const png = Buffer.from(
       "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082",
@@ -262,7 +319,7 @@ describe("venues", () => {
   });
 
   it("activates the advertising plan in demo mode and shows the venue as sponsor", async () => {
-    const owner = await register("Wirt3");
+    const { token: owner } = await registerOwner("Wirt3");
     const { body: venue } = await call("/venues", {
       token: owner,
       body: { name: "Kaffeehaus" },
@@ -278,7 +335,7 @@ describe("venues", () => {
     });
     expect(checkout.body).toEqual({ activated: true });
 
-    const details = await call(`/venues/${venue.slug}`);
+    const details = await call(`/venues/${venue.slug}`, { token: owner });
     expect(details.body.venue.sponsor).toBe(true);
     const sponsor = await call("/sponsor");
     expect(sponsor.body.sponsor.venueName).toBe("Kaffeehaus");

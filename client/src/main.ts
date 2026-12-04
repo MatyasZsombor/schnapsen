@@ -12,7 +12,6 @@ import { manageView } from "./views/manage";
 import { rankingView } from "./views/ranking";
 import { rulesView } from "./views/rules";
 import { venueView } from "./views/venue";
-import { venuesView } from "./views/venues";
 import { registerVenueView } from "./views/register-venue";
 import { MAIN_ONLY, area, enterVenue, home, leaveVenue } from "./area";
 
@@ -32,7 +31,6 @@ route("/login", (root) => loginView(root, "login"));
 route("/register", (root) => loginView(root, "register"));
 route("/passwort-vergessen", forgotView);
 route("/passwort-neu", resetView);
-route("/wirtshaeuser", venuesView);
 route("/wirtshaus-registrieren", registerVenueView);
 route("/v/:slug", venueView);
 route("/manage/:slug", requireLogin(manageView));
@@ -53,12 +51,12 @@ beforeEach(() => {
 /** Which area the page belongs to: a Wirtshaus or the main site. */
 function updateArea() {
   const path = currentPath();
-  const venue = /^\/(?:v|manage)\/([^/]+)/.exec(path);
+  const venue = /^\/v\/([^/]+)/.exec(path);
   const tableVenue = current?.state.venueSlug;
-  if (venue) enterVenue(decodeURIComponent(venue[1]));
-  else if (path === "/game" && tableVenue) enterVenue(tableVenue, current?.state.venueName);
-  else if (path === "/game" && current) leaveVenue();
-  else if (MAIN_ONLY.includes(path)) leaveVenue();
+  if (venue) {
+    if (!enterVenue(decodeURIComponent(venue[1]))) leaveVenue();
+  } else if (path === "/game" && tableVenue) enterVenue(tableVenue);
+  else if (MAIN_ONLY.includes(path) || path.startsWith("/manage/")) leaveVenue();
 }
 
 function renderNav() {
@@ -70,7 +68,7 @@ function renderNav() {
   // Header: the Wirtshaus's name in its own area, otherwise the site's.
   document.body.classList.toggle("venue-area", !!area);
   (document.getElementById("brand") as HTMLAnchorElement).href = home();
-  document.getElementById("brand-name")!.textContent = area ? area.name || area.slug : t("appName");
+  document.getElementById("brand-name")!.textContent = area ? area.name : t("appName");
 
   mount(
     nav,
@@ -82,12 +80,14 @@ function renderNav() {
           link(`#/v/${area.slug}`, t("navTables"), `/v/${area.slug}`),
           link("#/regeln", t("navHouseRules"), "/regeln"),
         ]
-      : [
-          link("#/", t("navPlay"), "/"),
-          link("#/wirtshaeuser", t("navVenues"), "/wirtshaeuser"),
-          link("#/rangliste", t("navRanking"), "/rangliste"),
-          link("#/regeln", t("navRules"), "/regeln"),
-        ]),
+      : session.user?.owner
+        ? // Management accounts: only their Wirtshäuser.
+          [link("#/", t("navMyVenues"), "/"), link("#/regeln", t("navRules"), "/regeln")]
+        : [
+            link("#/", t("navPlay"), "/"),
+            link("#/rangliste", t("navRanking"), "/rangliste"),
+            link("#/regeln", t("navRules"), "/regeln"),
+          ]),
     session.user
       ? link(
           "#/account",

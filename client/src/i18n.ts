@@ -18,6 +18,25 @@ const de = {
   registerTitle: "Konto erstellen",
   username: "Benutzername",
   usernameOrEmail: "Benutzername oder E-Mail",
+  navMyVenues: "Meine Wirtshäuser",
+  scanTitle: "Nur im Wirtshaus",
+  scanText:
+    "An den Tischen eines Wirtshauses spielt man nur vor Ort. Scanne dort den QR-Code auf dem Tisch; danach kannst du den Abend über mitspielen.",
+  scanToMain: "Zur Startseite",
+  ownerCannotPlay:
+    "Mit einem Wirtshaus-Konto kann man nicht spielen. Deine Gäste scannen den QR-Code am Tisch.",
+  ownerTitle: "Deine Wirtshäuser",
+  ownerText:
+    "Mit diesem Konto verwaltest du deine Wirtshäuser. Spielen geht nur mit einem eigenen Spielerkonto.",
+  ownerAccount: "{name} · Wirtshaus-Konto",
+  venueRegPlayer:
+    "Du bist als Spieler {name} angemeldet. Ein Wirtshaus bekommt ein eigenes Konto, das nur zum Verwalten da ist. Melde dich ab und registriere das Wirtshaus mit neuen Zugangsdaten.",
+  newQr: "Neuen QR-Code erzeugen",
+  newQrConfirm:
+    "Der alte QR-Code hört sofort auf zu funktionieren, und alle Gäste müssen neu scannen. Fortfahren?",
+  newQrDone: "Neuer QR-Code erzeugt. Bitte neu ausdrucken.",
+  qrSecret:
+    "Der Code enthält einen geheimen Schlüssel. Wer ihn scannt, kann 8 Stunden lang an deinen Tischen spielen. Ist er nach außen gelangt, erzeuge einen neuen.",
   navTables: "Tische",
   navHouseRules: "Hausregeln",
   onlineTable: "Online",
@@ -45,7 +64,7 @@ const de = {
     "Dein Lokal bekommt einen eigenen Bereich: nur deine Tische, deine Hausregeln und deine Stammgäste.",
   venueRegWhat: "Was dein Wirtshaus bekommt",
   venueRegPoint1:
-    "Eine eigene Seite mit QR-Code zum Aufstellen. Wer darüber kommt, spielt nur an deinen Tischen.",
+    "Einen QR-Code mit geheimem Schlüssel für deine Tische. Nur wer ihn im Lokal scannt, spielt an deinen Tischen.",
   venueRegPoint2: "Deine Hausregeln und dein Kartenblatt für alle Tische.",
   venueRegPoint3: "Eine Stammgast-Rangliste nur für dein Lokal.",
   venueRegPoint4:
@@ -53,7 +72,7 @@ const de = {
   venueRegStep1: "1. Dein Wirtshaus",
   venueRegStep2: "2. Dein Konto",
   venueRegAccountText:
-    "Mit diesem Konto verwaltest du das Wirtshaus. Du kannst damit auch selbst spielen.",
+    "Ein eigenes Konto nur zum Verwalten. Zum Spielen brauchst du ein getrenntes Spielerkonto.",
   venueRegLoggedIn: "Das Wirtshaus wird mit deinem Konto {name} verwaltet.",
   venueRegLoginFirst: "Erst anmelden",
   venueRegSubmit: "Wirtshaus registrieren",
@@ -105,7 +124,7 @@ const de = {
   copied: "Kopiert",
 
   venuesTitle: "Wirtshäuser",
-  venuesText: "Spiel am Tisch deines Stammlokals, mit eigener Rangliste.",
+  venuesText: "Im Wirtshaus spielst du vor Ort: Scanne den QR-Code auf dem Tisch.",
   search: "Suchen",
   searchPlaceholder: "Name oder Ort",
   noVenues: "Keine Wirtshäuser gefunden.",
@@ -311,6 +330,23 @@ const en: Dict = {
   registerTitle: "Create account",
   username: "Username",
   usernameOrEmail: "Username or email",
+  navMyVenues: "My pubs",
+  scanTitle: "Only at the pub",
+  scanText:
+    "A Wirtshaus's tables are played on site only. Scan the QR code on the table there; then you can play for the evening.",
+  scanToMain: "To the start page",
+  ownerCannotPlay: "A Wirtshaus account cannot play. Your guests scan the QR code on the table.",
+  ownerTitle: "Your pubs",
+  ownerText: "This account manages your pubs. To play, use a separate player account.",
+  ownerAccount: "{name} · Wirtshaus account",
+  venueRegPlayer:
+    "You are logged in as the player {name}. A Wirtshaus gets its own account, used only for managing it. Log out and register the Wirtshaus with new login details.",
+  newQr: "Make a new QR code",
+  newQrConfirm:
+    "The old QR code stops working at once, and every guest has to scan again. Continue?",
+  newQrDone: "New QR code made. Please print it again.",
+  qrSecret:
+    "The code holds a secret key. Whoever scans it can play at your tables for 8 hours. If it got out, make a new one.",
   navTables: "Tables",
   navHouseRules: "House rules",
   onlineTable: "Online",
@@ -336,14 +372,15 @@ const en: Dict = {
     "Your pub gets its own area: only your tables, your house rules and your regulars.",
   venueRegWhat: "What your Wirtshaus gets",
   venueRegPoint1:
-    "Its own page with a QR code to put on the tables. Whoever comes through it plays only at your tables.",
+    "A QR code with a secret key for your tables. Only guests who scan it in your pub play at your tables.",
   venueRegPoint2: "Your house rules and your deck for every table.",
   venueRegPoint3: "A regulars' ranking just for your pub.",
   venueRegPoint4:
     "Optionally an advertising plan: your own card back, table background and ads in online play.",
   venueRegStep1: "1. Your Wirtshaus",
   venueRegStep2: "2. Your account",
-  venueRegAccountText: "You manage the Wirtshaus with this account. You can also play with it.",
+  venueRegAccountText:
+    "An account only for managing it. To play, you need a separate player account.",
   venueRegLoggedIn: "The Wirtshaus will be managed with your account {name}.",
   venueRegLoginFirst: "Log in first",
   venueRegSubmit: "Register Wirtshaus",
@@ -393,7 +430,7 @@ const en: Dict = {
   copied: "Copied",
 
   venuesTitle: "Pubs",
-  venuesText: "Play at your local's table, with its own ranking.",
+  venuesText: "In a pub you play on site: scan the QR code on the table.",
   search: "Search",
   searchPlaceholder: "Name or town",
   noVenues: "No pubs found.",

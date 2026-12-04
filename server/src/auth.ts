@@ -54,6 +54,33 @@ export const MIN_PASSWORD = 8;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const RESET_MINUTES = 60;
+/** A scan of the QR code in the pub is valid for one evening. */
+export const CHECKIN_HOURS = 8;
+
+/** Proof that a guest scanned the venue's QR code. Only its hash is stored. */
+export function createCheckin(venueId: number): { token: string; expiresAt: number } {
+  const token = randomBytes(24).toString("base64url");
+  const expiresAt = now() + CHECKIN_HOURS * 3_600_000;
+  db().prepare("DELETE FROM checkins WHERE expires_at < ?").run(now());
+  db()
+    .prepare("INSERT INTO checkins (token_hash, venue_id, expires_at) VALUES (?, ?, ?)")
+    .run(sha256(token), venueId, expiresAt);
+  return { token, expiresAt };
+}
+
+/** True if the token is a valid check-in for this venue. */
+export function hasCheckin(token: unknown, venueId: number): boolean {
+  if (typeof token !== "string" || !token) return false;
+  const row = db()
+    .prepare("SELECT venue_id, expires_at FROM checkins WHERE token_hash = ?")
+    .get(sha256(token)) as { venue_id: number; expires_at: number } | undefined;
+  return !!row && row.venue_id === venueId && row.expires_at > now();
+}
+
+/** A new QR code: every earlier scan stops working. */
+export function endCheckins(venueId: number) {
+  db().prepare("DELETE FROM checkins WHERE venue_id = ?").run(venueId);
+}
 
 /** Log a user out everywhere, for example after a password reset. */
 export function deleteUserSessions(userId: number) {
@@ -97,5 +124,5 @@ export type PublicUser = ReturnType<typeof publicUser>;
 
 /** The user's own view of their account, with the email address. */
 export function ownUser(user: UserRow) {
-  return { ...publicUser(user), email: user.email ?? "" };
+  return { ...publicUser(user), email: user.email ?? "", owner: user.role === "venue" };
 }

@@ -1,4 +1,4 @@
-import { home } from "../area";
+import { area, checkinFor, enterVenue, home, leaveVenue } from "../area";
 import type { Room } from "@colyseus/sdk";
 import type { SchnapsenRoom } from "../../../server/src/rooms/SchnapsenRoom";
 import type { GameState } from "../../../server/src/rooms/schema/GameState";
@@ -55,12 +55,14 @@ export async function joinTable(options: JoinOptions) {
   try {
     let room: GameRoom;
     if (options.roomId) {
-      room = (await colyseus.joinById(options.roomId)) as GameRoom;
+      // An invitation to a private table in a Wirtshaus needs the scan there too.
+      room = (await colyseus.joinById(options.roomId, { checkin: area?.token })) as GameRoom;
     } else if (options.bot || options.private) {
       room = (await colyseus.create("schnapsen", {
         bot: options.bot,
         private: options.private,
         venue: options.venue ?? "",
+        checkin: options.venue ? checkinFor(options.venue)?.token : undefined,
         rules: options.rules,
         deck: options.deck,
       })) as GameRoom;
@@ -70,9 +72,14 @@ export async function joinTable(options: JoinOptions) {
       const venue = options.venue ?? "";
       room = (await colyseus.joinOrCreate("schnapsen", {
         venue,
+        checkin: venue ? checkinFor(venue)?.token : undefined,
         settings: venue ? "haus" : "online",
       })) as GameRoom;
     }
+    // The area follows the table: a Wirtshaus table keeps the guest in the
+    // pub's area, a table of the main site leaves it.
+    if (options.venue) enterVenue(options.venue);
+    else if (!options.roomId) leaveVenue();
     setRoom(room);
     navigate("#/game");
   } catch (e) {

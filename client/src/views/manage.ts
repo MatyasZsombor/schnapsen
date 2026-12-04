@@ -7,8 +7,6 @@ import { query } from "../router";
 import { loading, pageTitle } from "./common";
 import { settingsForm, type Settings } from "./settings";
 
-import { enterVenue } from "../area";
-
 export async function manageView(root: HTMLElement, slug: string) {
   mount(root, loading());
   let venue: Venue;
@@ -18,8 +16,6 @@ export async function manageView(root: HTMLElement, slug: string) {
     mount(root, h("p", { class: "card-panel" }, errorText((e as Error).message)));
     return;
   }
-  enterVenue(venue.slug, venue.name);
-  document.dispatchEvent(new Event("area"));
   if (!venue.isOwner) {
     mount(root, h("p", { class: "card-panel" }, errorText("not_owner")));
     return;
@@ -238,8 +234,9 @@ export async function manageView(root: HTMLElement, slug: string) {
     venue.sponsor ? null : h("p", { class: "muted small" }, t("previewOnly")),
   );
 
-  // QR code to the venue page.
-  const venueUrl = `${location.origin}${location.pathname}#/v/${venue.slug}`;
+  // QR code to the venue page, with the secret key: only who scans it in the
+  // pub gets into the Wirtshaus area.
+  const venueUrl = `${location.origin}${location.pathname}#/v/${venue.slug}?k=${venue.accessKey}`;
   const qr = qrcode(0, "M");
   qr.addData(venueUrl);
   qr.make();
@@ -265,7 +262,31 @@ export async function manageView(root: HTMLElement, slug: string) {
     h("p", null, t("qrText")),
     qrBox,
     h("p", { class: "small muted break" }, venueUrl),
-    h("button", { class: "btn", on: { click: () => window.print() } }, t("print")),
+    h(
+      "div",
+      { class: "row" },
+      h("button", { class: "btn", on: { click: () => window.print() } }, t("print")),
+      h(
+        "button",
+        {
+          class: "btn ghost",
+          on: {
+            click: async () => {
+              if (!confirm(t("newQrConfirm"))) return;
+              try {
+                await api(`/venues/${venue.slug}/key`, { body: {} });
+                toast(t("newQrDone"));
+                await manageView(root, venue.slug);
+              } catch (e) {
+                fail(e);
+              }
+            },
+          },
+        },
+        t("newQr"),
+      ),
+    ),
+    h("p", { class: "muted small" }, t("qrSecret")),
   );
 
   // House rules and deck.

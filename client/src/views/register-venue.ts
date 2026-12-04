@@ -1,4 +1,4 @@
-import { api, refreshSession, session, setToken, type User, type Venue } from "../api";
+import { api, logout, refreshSession, session, setToken, type User, type Venue } from "../api";
 import { formValues, h, mount } from "../dom";
 import { errorText, t } from "../i18n";
 import { navigate } from "../router";
@@ -10,6 +10,37 @@ import { pageTitle } from "./common";
  */
 export function registerVenueView(root: HTMLElement) {
   const user = session.user;
+  // Player accounts cannot own a Wirtshaus: a Wirtshaus gets its own account.
+  if (user && !user.owner) {
+    mount(
+      root,
+      pageTitle(t("venueRegTitle"), t("venueRegIntro")),
+      h(
+        "section",
+        { class: "card-panel stack" },
+        h("p", null, t("venueRegPlayer", { name: user.username })),
+        h(
+          "div",
+          null,
+          h(
+            "button",
+            {
+              class: "btn primary",
+              on: {
+                click: async () => {
+                  await logout();
+                  document.dispatchEvent(new Event("session"));
+                  registerVenueView(root);
+                },
+              },
+            },
+            t("logout"),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
   const error = h("p", { class: "form-error span", role: "alert" });
   const field = (label: string, input: HTMLElement, hint?: string, span = false) =>
     h("label", span ? { class: "span" } : null, label, input, hint ? h("small", null, hint) : null);

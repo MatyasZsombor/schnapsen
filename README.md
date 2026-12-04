@@ -31,13 +31,16 @@ scharfes Spiel mit französischen Karten, Regeln und Sprache.
   Wirtshaus gelten die Hausregeln des Wirts
 - **Tische**: gegen den Computer, Online-Gegner, privater Tisch per Link, Tisch im Wirtshaus;
   45 Sekunden pro Zug, Wiederverbinden nach Abbruch, Revanche
-- **Zwei Bereiche, ein Konto**: der Hauptbereich mit Online-Spiel, Computergegner, privaten
-  Tischen und Rangliste; jedes Wirtshaus mit eigenem Bereich (über Link oder QR-Code), in
-  dem es nur seine Tische, Hausregeln und Stammgäste gibt
-- **Konten**: Benutzername, E-Mail und Passwort, Passwort zurücksetzen per E-Mail-Link,
-  Rangliste aus Online-Spielen
-- **Wirtshäuser**: eigene Registrierung (Wirtshaus und Konto in einem Schritt), eigene Seite,
-  offene Tische, Stammtisch-Rangliste, QR-Code zum Drucken
+- **Zwei Bereiche**: der Hauptbereich mit Online-Spiel, Computergegner, privaten Tischen
+  und Rangliste; jedes Wirtshaus mit eigenem Bereich nur mit seinen Tischen, Hausregeln und
+  Stammgästen
+- **Nur vor Ort**: in ein Wirtshaus kommt man nur durch den QR-Code im Lokal; er enthält
+  einen geheimen Schlüssel und gilt nach dem Scan 8 Stunden. Es gibt keine öffentliche
+  Liste; der Wirt kann jederzeit einen neuen Code erzeugen
+- **Spielerkonten**: Benutzername, E-Mail und Passwort, Passwort zurücksetzen per
+  E-Mail-Link, Rangliste aus Online-Spielen; dasselbe Konto spielt online und im Wirtshaus
+- **Wirtshaus-Konten**: eigene Registrierung (Wirtshaus und Konto in einem Schritt), nur
+  zum Verwalten: Angaben, Hausregeln, QR-Code, Werbepaket; sie können nicht spielen
 - **Werbepaket** (Wirtshäuser): eigene Kartenrückseite, eigener Tischhintergrund,
   Werbespruch und Link, an eigenen Tischen, an Online-Tischen und in der Lobby
 - **Pro** (Spieler): keine Werbung, immer klassisches Blatt und klassischer Tisch

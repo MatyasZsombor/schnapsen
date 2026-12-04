@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -15,6 +16,8 @@ export interface UserRow {
   losses: number;
   /** Needed for password resets. Older accounts may not have one yet. */
   email: string | null;
+  /** "player" plays; "venue" only manages Wirtshäuser and cannot play. */
+  role: "player" | "venue";
 }
 
 export interface VenueRow {
@@ -34,6 +37,8 @@ export interface VenueRow {
   link: string;
   /** House rules and deck as JSON (see game/rules.ts); empty for the defaults. */
   settings: string;
+  /** Secret in the QR code: only guests who scan it in the pub can play there. */
+  access_key: string;
 }
 
 const SCHEMA = `
@@ -47,6 +52,11 @@ CREATE TABLE IF NOT EXISTS users (
   stripe_customer TEXT,
   wins INTEGER NOT NULL DEFAULT 0,
   losses INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS checkins (
+  token_hash TEXT PRIMARY KEY,
+  venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS password_resets (
   token_hash TEXT PRIMARY KEY,
@@ -112,6 +122,20 @@ function migrate(db: DatabaseSync) {
       wins = (SELECT COUNT(*) FROM matches WHERE winner_id = users.id AND kind = 'online'),
       losses = (SELECT COUNT(*) FROM matches WHERE loser_id = users.id AND kind = 'online')`);
   }
+  if (!columns("users").includes("role")) {
+    // Accounts that own a Wirtshaus become management accounts.
+    db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'player'");
+    db.exec("UPDATE users SET role = 'venue' WHERE id IN (SELECT owner_id FROM venues)");
+  }
+  if (!columns("venues").includes("access_key")) {
+    db.exec("ALTER TABLE venues ADD COLUMN access_key TEXT NOT NULL DEFAULT ''");
+  }
+  const keyless = db.prepare("SELECT id FROM venues WHERE access_key = ''").all() as {
+    id: number;
+  }[];
+  for (const { id } of keyless) {
+    db.prepare("UPDATE venues SET access_key = ? WHERE id = ?").run(newAccessKey(), id);
+  }
   if (!columns("users").includes("email")) {
     db.exec("ALTER TABLE users ADD COLUMN email TEXT");
   }
@@ -128,6 +152,9 @@ export function db(): DatabaseSync {
 }
 
 export const now = () => Date.now();
+
+/** A new secret for a venue's QR code. */
+export const newAccessKey = () => randomBytes(12).toString("base64url");
 
 export function findUserById(id: number): UserRow | undefined {
   return db().prepare("SELECT * FROM users WHERE id = ?").get(id) as UserRow | undefined;

@@ -6,6 +6,7 @@ import type { Match } from "../src/game/engine.js";
 import { timing, type SchnapsenRoom } from "../src/rooms/SchnapsenRoom.js";
 import type { GameState } from "../src/rooms/schema/GameState.js";
 import { createUser } from "./helpers.js";
+import { createCheckin } from "../src/auth.js";
 
 describe("SchnapsenRoom", () => {
   let colyseus: ColyseusTestServer<typeof appConfig>;
@@ -37,6 +38,13 @@ describe("SchnapsenRoom", () => {
   }
 
   const matchOf = (room: SchnapsenRoom) => (room as unknown as { match: Match }).match;
+
+  it("lets no management account sit down", async () => {
+    const owner = await createUser();
+    db().prepare("UPDATE users SET role = 'venue' WHERE id = ?").run(owner.id);
+    colyseus.sdk.auth.token = owner.token;
+    await expect(colyseus.sdk.create("schnapsen", { bot: true })).rejects.toThrow();
+  });
 
   it("needs a login", async () => {
     colyseus.sdk.auth.token = "nope";
@@ -140,16 +148,22 @@ describe("SchnapsenRoom", () => {
         "INSERT INTO venues (owner_id, slug, name, created_at) VALUES (?, 'beisl', 'Beisl', 0)",
       )
       .run(owner.id);
+    const venueId = (
+      db().prepare("SELECT id FROM venues WHERE slug = 'beisl'").get() as { id: number }
+    ).id;
+    const checkin = createCheckin(venueId).token;
     const [a, b, c] = [await createUser(), await createUser(), await createUser()];
 
     colyseus.sdk.auth.token = a.token;
-    const atVenue = await colyseus.sdk.joinOrCreate("schnapsen", { venue: "beisl" });
+    const atVenue = await colyseus.sdk.joinOrCreate("schnapsen", { venue: "beisl", checkin });
     colyseus.sdk.auth.token = b.token;
     const online = await colyseus.sdk.joinOrCreate("schnapsen", { venue: "" });
     expect(online.roomId).not.toBe(atVenue.roomId);
 
     colyseus.sdk.auth.token = c.token;
-    const second = await colyseus.sdk.joinOrCreate("schnapsen", { venue: "beisl" });
+    // Without scanning the QR code in the pub nobody sits down there.
+    await expect(colyseus.sdk.joinOrCreate("schnapsen", { venue: "beisl" })).rejects.toThrow();
+    const second = await colyseus.sdk.joinOrCreate("schnapsen", { venue: "beisl", checkin });
     expect(second.roomId).toBe(atVenue.roomId);
     const room = colyseus.getRoomById(atVenue.roomId) as unknown as SchnapsenRoom;
     expect(room.state.venueName).toBe("Beisl");
@@ -162,11 +176,15 @@ describe("SchnapsenRoom", () => {
         "INSERT INTO venues (owner_id, slug, name, created_at, settings) VALUES (?, 'scharfes-eck', 'Scharfes Eck', 0, ?)",
       )
       .run(owner.id, JSON.stringify({ rules: "scharf", deck: "franzoesisch" }));
+    const venueId = (
+      db().prepare("SELECT id FROM venues WHERE slug = 'scharfes-eck'").get() as { id: number }
+    ).id;
     const guest = await createUser();
     colyseus.sdk.auth.token = guest.token;
     // The guest's own choice does not matter at a venue.
     const client = await colyseus.sdk.joinOrCreate("schnapsen", {
       venue: "scharfes-eck",
+      checkin: createCheckin(venueId).token,
       settings: "haus",
       rules: "weich",
       deck: "doppeldeutsch",

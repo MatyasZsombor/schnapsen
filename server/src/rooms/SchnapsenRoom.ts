@@ -1,6 +1,6 @@
 import { StateView } from "@colyseus/schema";
 import { Room, ServerError, type AuthContext, type Client, type Delayed } from "colyseus";
-import { publicUser, userFromToken, type PublicUser } from "../auth.js";
+import { hasCheckin, publicUser, type PublicUser, userFromToken } from "../auth.js";
 import { randomSponsor, venueBranding } from "../api/router.js";
 import { findVenueBySlug, recordMatch, type VenueRow } from "../db.js";
 import { chooseBotAction, type BotAction } from "../game/bot.js";
@@ -45,6 +45,8 @@ const RECONNECT_SECONDS = 90;
 export interface CreateOptions {
   /** Venue slug for a table at a Wirtshaus. */
   venue?: string;
+  /** Check-in from scanning the venue's QR code; needed for its tables. */
+  checkin?: string;
   /** Play against the computer. */
   bot?: boolean;
   /** Not listed; join by link only. */
@@ -128,6 +130,8 @@ export class SchnapsenRoom extends Room<{
   static async onAuth(token: string, _options: unknown, _context: AuthContext) {
     const user = userFromToken(token);
     if (!user) throw new ServerError(401, "login_required");
+    // Management accounts of Wirtshäuser do not play.
+    if (user.role === "venue") throw new ServerError(403, "owner_account");
     return publicUser(user);
   }
 
@@ -147,6 +151,10 @@ export class SchnapsenRoom extends Room<{
     this.state.isPrivate = options.private === true;
     // A Wirtshaus is for people at the venue: no games against the computer there.
     if (this.venue && this.state.vsBot) throw new ServerError(400, "no_bot_at_venue");
+    // Only guests in the pub, who scanned its QR code, play at its tables.
+    if (this.venue && !hasCheckin(options.checkin, this.venue.id)) {
+      throw new ServerError(403, "checkin_required");
+    }
 
     // Rules and deck: house settings at a venue, fixed rules online,
     // the creator's choice at private and computer tables.
@@ -167,8 +175,11 @@ export class SchnapsenRoom extends Room<{
     this.updateMetadata();
   }
 
-  onJoin(client: Client, _options: CreateOptions, auth?: PublicUser) {
+  onJoin(client: Client, options: CreateOptions = {}, auth?: PublicUser) {
     const user = auth ?? (client.auth as PublicUser);
+    if (this.venue && !hasCheckin(options.checkin, this.venue.id)) {
+      throw new ServerError(403, "checkin_required");
+    }
     for (const seat of this.seats) {
       if (seat && seat.userId === user.id) throw new ServerError(409, "already_seated");
     }

@@ -1726,3 +1726,14 @@ body.venue-area .brand {
 .venue-reg-hint {
   margin-top: 0.4rem;
 }
+
+.owner-venues li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+}
+
+.owner-venues li strong {
+  flex: 1;
+}

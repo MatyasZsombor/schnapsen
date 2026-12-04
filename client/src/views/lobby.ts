@@ -6,6 +6,7 @@ import { joinTable } from "../game/connection";
 import { pageTitle, sponsorSlot } from "./common";
 import { settingsForm, storeSettings, storedSettings } from "./settings";
 import { rankingTable, type RankRow } from "./ranking";
+import { ownerHomeView } from "./owner";
 
 function playCard(title: string, text: string, button: string, action: () => void) {
   const btn = h("button", { class: "btn primary", on: { click: action } }, button);
@@ -40,6 +41,10 @@ function hero(compact = false) {
 }
 
 export async function lobbyView(root: HTMLElement) {
+  if (session.user?.owner) {
+    ownerHomeView(root);
+    return;
+  }
   if (!session.user) {
     mount(
       root,
@@ -114,12 +119,8 @@ export async function lobbyView(root: HTMLElement) {
     { class: "card-panel" },
     h("h2", null, t("venuesTitle")),
     h("p", null, t("venuesText")),
-    h(
-      "div",
-      { class: "row" },
-      h("a", { href: "#/wirtshaeuser", class: "btn" }, t("navVenues")),
-      h("a", { href: "#/wirtshaus-registrieren", class: "btn ghost" }, t("venueRegLink")),
-    ),
+    h("p", { class: "muted small" }, t("venueRegQuestion")),
+    h("a", { href: "#/wirtshaus-registrieren", class: "btn ghost" }, t("venueRegLink")),
   );
 
   mount(
