@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f6f4;
+  --fg: #1d1d1b;
+  --muted: #6b6b66;
+  --panel: #ffffff;
+  --border: #d9d9d4;
+  --accent: #2f6f4f;
+  --red: #b3261e;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1c1a;
+    --fg: #e8e8e3;
+    --muted: #a0a09a;
+    --panel: #262724;
+    --border: #3b3c38;
+    --accent: #6fbf94;
+    --red: #f2827a;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+h1 {
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.panel {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--fg);
+}
+
+button {
+  cursor: pointer;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button.secondary {
+  margin-top: 2rem;
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.status {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+  margin: 0.25rem 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.right {
+  text-align: right;
+}
+
+.cards {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-height: 5.5rem;
+}
+
+.right .cards {
+  justify-content: flex-end;
+}
+
+.card {
+  width: 3.75rem;
+  height: 5.25rem;
+  padding: 0.35rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.card.red {
+  color: var(--red);
+}
+
+.card .by {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+button.card:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+button.card:not(:disabled):hover {
+  border-color: var(--accent);
+  transform: translateY(-3px);
+}

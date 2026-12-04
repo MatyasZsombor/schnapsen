@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Schnapsen</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Schnapsen</h1>
+
+      <form id="join" class="panel">
+        <label for="name">Your name</label>
+        <input id="name" name="name" maxlength="20" autocomplete="nickname" required />
+        <button type="submit">Join game</button>
+      </form>
+
+      <section id="table" hidden>
+        <p id="status" class="status" role="status"></p>
+
+        <div class="row">
+          <div>
+            <h2 id="opponent-name">Opponent</h2>
+            <p id="opponent-info" class="muted"></p>
+          </div>
+          <div class="right">
+            <h2>Trump</h2>
+            <div id="trump" class="cards"></div>
+            <p id="stock" class="muted"></p>
+          </div>
+        </div>
+
+        <h2>Table</h2>
+        <div id="trick" class="cards trick"></div>
+
+        <h2 id="my-name">You</h2>
+        <p id="my-info" class="muted"></p>
+        <div id="hand" class="cards"></div>
+
+        <button id="leave" type="button" class="secondary">Leave</button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
