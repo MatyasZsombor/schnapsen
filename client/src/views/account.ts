@@ -1,5 +1,5 @@
-import { checkout, logout, manageSubscription, refreshSession, session } from "../api";
-import { h, mount, toast } from "../dom";
+import { api, checkout, logout, manageSubscription, refreshSession, session } from "../api";
+import { formValues, h, mount, toast } from "../dom";
 import { errorText, t } from "../i18n";
 import { navigate, query } from "../router";
 import { pageTitle } from "./common";
@@ -11,6 +11,11 @@ export function accountView(root: HTMLElement) {
     return;
   }
   if (query().get("paid")) toast(t("paid"));
+  const flash = sessionStorage.getItem("flash");
+  if (flash) {
+    sessionStorage.removeItem("flash");
+    toast(flash);
+  }
   const payments = session.config.payments;
   const rerender = async () => {
     await refreshSession();
@@ -104,13 +109,79 @@ export function accountView(root: HTMLElement) {
             ),
           ),
         ),
-    h("a", { href: "#/wirtshaeuser", class: "btn small" }, t("addVenue")),
+    h("a", { href: "#/wirtshaus-registrieren", class: "btn small" }, t("addVenue")),
   );
+
+  // Email and password; changes need the current password.
+  const securityError = h("p", { class: "form-error", role: "alert" });
+  const security = h(
+    "form",
+    { class: "card-panel form-grid" },
+    h("h2", { class: "span" }, t("securityTitle")),
+    user.email ? null : h("p", { class: "span notice" }, t("addEmailHint")),
+    h(
+      "label",
+      { class: "span" },
+      t("email"),
+      h("input", {
+        name: "email",
+        type: "email",
+        required: true,
+        value: user.email,
+        autocomplete: "email",
+        maxLength: 254,
+      }),
+    ),
+    h(
+      "label",
+      null,
+      t("newPasswordOptional"),
+      h("input", {
+        name: "newPassword",
+        type: "password",
+        minLength: 8,
+        autocomplete: "new-password",
+      }),
+    ),
+    h(
+      "label",
+      null,
+      t("currentPassword"),
+      h("input", {
+        name: "currentPassword",
+        type: "password",
+        required: true,
+        autocomplete: "current-password",
+      }),
+    ),
+    h("div", { class: "span" }, securityError),
+    h("div", { class: "span" }, h("button", { type: "submit", class: "btn primary" }, t("save"))),
+  );
+  security.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    securityError.textContent = "";
+    const values = formValues(security);
+    try {
+      await api("/me", {
+        method: "PATCH",
+        body: {
+          email: values.email,
+          currentPassword: values.currentPassword,
+          ...(values.newPassword ? { newPassword: values.newPassword } : {}),
+        },
+      });
+      toast(t("saved"));
+      await rerender();
+    } catch (e) {
+      securityError.textContent = errorText((e as Error).message);
+    }
+  });
 
   mount(
     root,
     pageTitle(t("accountTitle"), user.username),
     h("div", { class: "grid two" }, stats, pro),
+    security,
     venues,
     h(
       "button",

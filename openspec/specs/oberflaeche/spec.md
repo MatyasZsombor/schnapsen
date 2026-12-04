@@ -65,11 +65,19 @@ Alle Seiten SHALL auf Bildschirmen ab 360 Pixel Breite bedienbar sein. Wer reduz
 - **THEN** passen Tisch, Hand und Bummerl-Tafel auf den Bildschirm ohne waagrechtes Scrollen
 
 ### Requirement: Spielregeln
-Die Oberfläche SHALL eine Seite mit den Spielregeln auf Deutsch und Englisch anbieten.
+Die Oberfläche SHALL eine Seite mit den Spielregeln auf Deutsch und Englisch anbieten. Sie MUST die Regelvarianten in einer Tabelle vergleichen, die drei Kartenblätter zeigen und angeben, welche Regeln gelten: im Hauptbereich je Tischart, im Wirtshaus-Bereich die Hausregeln.
 
 #### Scenario: Regeln lesen
 - **WHEN** jemand „Regeln“ öffnet
 - **THEN** sieht er Karten, Augen, Ablauf, Ansagen, Zudrehen und Wertung erklärt
+
+#### Scenario: Varianten vergleichen
+- **WHEN** jemand die Regelseite öffnet
+- **THEN** sieht er für Weich, Scharf und Turnier, welche Einzelregel gilt
+
+#### Scenario: Im Wirtshaus
+- **WHEN** jemand im Bereich eines Wirtshauses die Hausregeln öffnet
+- **THEN** sieht er oben die Regeln und das Kartenblatt dieses Wirtshauses
 
 ### Requirement: Stichstapel und Stich-Ansicht
 Am Platz jedes Spielers SHALL sein Stichstapel liegen: beim weichen Schnapsen der erste Stich offen und weitere Stiche verdeckt daneben, beim scharfen Schnapsen alle Stiche verdeckt. Beim weichen Schnapsen MUST ein Klick auf den eigenen Stapel eine Ansicht mit allen eigenen Stichen, nach Stichen nummeriert, und der Summe ihrer Augen öffnen; beim scharfen Schnapsen MUST der Stapel nicht anklickbar sein.

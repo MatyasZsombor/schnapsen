@@ -1,19 +1,25 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { matchMaker } from "colyseus";
 import {
+  EMAIL_PATTERN,
   MIN_PASSWORD,
   USERNAME_PATTERN,
+  consumeResetToken,
+  createResetToken,
   createSession,
   deleteSession,
+  deleteUserSessions,
   hashPassword,
-  publicUser,
+  ownUser,
   userFromToken,
   verifyPassword,
 } from "../auth.js";
+import { sendMail } from "../mail.js";
 import {
+  mailMode,
   maxUploadBytes,
   paymentMode,
   priceLabels,
@@ -167,10 +173,89 @@ function removeUpload(url: string | null) {
   }
 }
 
+interface NewAccount {
+  username: string;
+  email: string;
+  hash: string;
+}
+
+/** Check a registration form; throws the first problem. */
+async function readAccount(body: unknown): Promise<NewAccount> {
+  const data = (body ?? {}) as Record<string, unknown>;
+  const username = text(data.username, 40);
+  const email = readEmail(data.email);
+  const password = readPassword(data.password);
+  if (!USERNAME_PATTERN.test(username)) throw new HttpError(400, "invalid_username");
+  const exists = db().prepare("SELECT 1 FROM users WHERE username = ?").get(username);
+  if (exists) throw new HttpError(409, "username_taken");
+  if (emailTaken(email)) throw new HttpError(409, "email_taken");
+  return { username, email, hash: await hashPassword(password) };
+}
+
+function insertAccount(account: NewAccount): UserRow {
+  const result = db()
+    .prepare("INSERT INTO users (username, email, password_hash, created_at) VALUES (?, ?, ?, ?)")
+    .run(account.username, account.email, account.hash, now());
+  return findUserById(Number(result.lastInsertRowid))!;
+}
+
+interface NewVenue {
+  name: string;
+  city: string;
+  address: string;
+  description: string;
+}
+
+function readVenue(body: unknown): NewVenue {
+  const data = (body ?? {}) as Record<string, unknown>;
+  const name = text(data.name, 60);
+  if (name.length < 2) throw new HttpError(400, "invalid_name");
+  return {
+    name,
+    city: text(data.city, 60),
+    address: text(data.address, 120),
+    description: text(data.description, 500),
+  };
+}
+
+function insertVenue(ownerId: number, venue: NewVenue): VenueRow {
+  const slug = uniqueSlug(venue.name);
+  db()
+    .prepare(
+      "INSERT INTO venues (owner_id, slug, name, city, address, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(ownerId, slug, venue.name, venue.city, venue.address, venue.description, now());
+  return findVenueBySlug(slug)!;
+}
+
+function readEmail(value: unknown): string {
+  const email = text(value, 254).toLowerCase();
+  if (!EMAIL_PATTERN.test(email)) throw new HttpError(400, "invalid_email");
+  return email;
+}
+
+function readPassword(value: unknown): string {
+  const password = typeof value === "string" ? value : "";
+  if (password.length < MIN_PASSWORD || password.length > 200) {
+    throw new HttpError(400, "invalid_password");
+  }
+  return password;
+}
+
+function emailTaken(email: string, exceptUserId = 0): boolean {
+  return !!db()
+    .prepare("SELECT 1 FROM users WHERE email = ? COLLATE NOCASE AND id != ?")
+    .get(email, exceptUserId);
+}
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
 /** Simple in-memory limit for login and registration attempts per IP. */
 const attempts = new Map<string, { count: number; reset: number }>();
-function rateLimit(req: Request, max = 20, windowMs = 15 * 60_000) {
-  const key = req.ip ?? "unknown";
+function rateLimit(req: Request, max = 20, windowMs = 15 * 60_000, scope = "auth") {
+  // The test suite registers many accounts from one address.
+  if (process.env.VITEST) return;
+  const key = `${scope}:${req.ip ?? "unknown"}`;
   const entry = attempts.get(key);
   const t = now();
   if (!entry || entry.reset < t) {
@@ -266,7 +351,7 @@ export function createApiRouter() {
 
   api.get(
     "/config",
-    route(() => ({ payments: paymentMode, prices: priceLabels })),
+    route(() => ({ payments: paymentMode, prices: priceLabels, mail: mailMode })),
   );
 
   // Accounts.
@@ -275,20 +360,9 @@ export function createApiRouter() {
     "/auth/register",
     route(async (req) => {
       rateLimit(req);
-      const username = text(req.body?.username, 40);
-      const password = typeof req.body?.password === "string" ? req.body.password : "";
-      if (!USERNAME_PATTERN.test(username)) throw new HttpError(400, "invalid_username");
-      if (password.length < MIN_PASSWORD || password.length > 200)
-        throw new HttpError(400, "invalid_password");
-      const exists = db().prepare("SELECT 1 FROM users WHERE username = ?").get(username);
-      if (exists) throw new HttpError(409, "username_taken");
-
-      const hash = await hashPassword(password);
-      const result = db()
-        .prepare("INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)")
-        .run(username, hash, now());
-      const user = findUserById(Number(result.lastInsertRowid))!;
-      return { token: createSession(user.id), user: publicUser(user) };
+      const account = await readAccount(req.body);
+      const user = insertAccount(account);
+      return { token: createSession(user.id), user: ownUser(user) };
     }),
   );
 
@@ -296,14 +370,59 @@ export function createApiRouter() {
     "/auth/login",
     route(async (req) => {
       rateLimit(req);
-      const username = text(req.body?.username, 40);
+      // Username or email address.
+      const login = text(req.body?.username, 254);
       const password = typeof req.body?.password === "string" ? req.body.password : "";
-      const user = db().prepare("SELECT * FROM users WHERE username = ?").get(username) as
-        UserRow | undefined;
+      const user = db()
+        .prepare("SELECT * FROM users WHERE username = ? OR email = ? COLLATE NOCASE")
+        .get(login, login) as UserRow | undefined;
       if (!user || !(await verifyPassword(password, user.password_hash))) {
         throw new HttpError(401, "wrong_credentials");
       }
-      return { token: createSession(user.id), user: publicUser(user) };
+      return { token: createSession(user.id), user: ownUser(user) };
+    }),
+  );
+
+  // Password reset: a one-time link by email, valid for an hour.
+  api.post(
+    "/auth/forgot",
+    route(async (req) => {
+      rateLimit(req, 5, 15 * 60_000, "forgot");
+      if (mailMode === "off") throw new HttpError(503, "mail_unavailable");
+      const email = readEmail(req.body?.email);
+      const user = db().prepare("SELECT * FROM users WHERE email = ? COLLATE NOCASE").get(email) as
+        UserRow | undefined;
+      // Same answer whether or not the address is known, so nobody can probe for accounts.
+      if (user?.email) {
+        const token = createResetToken(user.id);
+        const link = `${publicUrl}/#/passwort-neu?token=${token}`;
+        const en = req.body?.lang === "en";
+        await sendMail({
+          to: user.email,
+          subject: en ? "Schnapsen: reset your password" : "Schnapsen: Passwort zurücksetzen",
+          text: en
+            ? `Hello ${user.username},\n\nto choose a new password, open this link within an hour:\n${link}\n\nIf you did not ask for this, ignore this email. Your password stays the same.`
+            : `Servus ${user.username},\n\num ein neues Passwort zu wählen, öffne diesen Link innerhalb einer Stunde:\n${link}\n\nWenn du das nicht angefordert hast, ignoriere diese E-Mail. Dein Passwort bleibt gleich.`,
+        }).catch((e: unknown) => console.error("Mail failed:", (e as Error).message));
+      }
+      return { ok: true };
+    }),
+  );
+
+  api.post(
+    "/auth/reset",
+    route(async (req) => {
+      rateLimit(req, 20, 15 * 60_000, "reset");
+      const token = text(req.body?.token, 100);
+      const password = readPassword(req.body?.password);
+      const user = token ? consumeResetToken(token) : undefined;
+      if (!user) throw new HttpError(400, "invalid_token");
+      db()
+        .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+        .run(await hashPassword(password), user.id);
+      // Everyone logged in with the old password is logged out.
+      deleteUserSessions(user.id);
+      return { token: createSession(user.id), user: ownUser(findUserById(user.id)!) };
     }),
   );
 
@@ -322,7 +441,35 @@ export function createApiRouter() {
       const venues = db()
         .prepare("SELECT * FROM venues WHERE owner_id = ? ORDER BY name")
         .all(user.id) as unknown as VenueRow[];
-      return { user: publicUser(user), venues: venues.map(venueSummary) };
+      return { user: ownUser(user), venues: venues.map(venueSummary) };
+    }),
+  );
+
+  // Change email or password; needs the current password.
+  api.patch(
+    "/me",
+    route(async (req) => {
+      const user = requireUser(req);
+      const current = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+      if (!(await verifyPassword(current, user.password_hash))) {
+        throw new HttpError(401, "wrong_password");
+      }
+      if (req.body?.email !== undefined) {
+        const email = readEmail(req.body.email);
+        if (emailTaken(email, user.id)) throw new HttpError(409, "email_taken");
+        db().prepare("UPDATE users SET email = ? WHERE id = ?").run(email, user.id);
+      }
+      if (req.body?.newPassword !== undefined) {
+        const password = readPassword(req.body.newPassword);
+        db()
+          .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+          .run(await hashPassword(password), user.id);
+        // Other devices are logged out; this one stays logged in.
+        db()
+          .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+          .run(user.id, req.token ? sha256(req.token) : "");
+      }
+      return { user: ownUser(findUserById(user.id)!) };
     }),
   );
 
@@ -345,28 +492,44 @@ export function createApiRouter() {
     "/venues",
     route((req) => {
       const user = requireUser(req);
-      const name = text(req.body?.name, 60);
-      if (name.length < 2) throw new HttpError(400, "invalid_name");
+      const venue = readVenue(req.body);
       const owned = db()
         .prepare("SELECT COUNT(*) AS n FROM venues WHERE owner_id = ?")
         .get(user.id) as { n: number };
       if (owned.n >= 5) throw new HttpError(400, "too_many_venues");
+      return venueDetails(insertVenue(user.id, venue), user);
+    }),
+  );
 
-      const slug = uniqueSlug(name);
-      db()
-        .prepare(
-          "INSERT INTO venues (owner_id, slug, name, city, address, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        )
-        .run(
-          user.id,
-          slug,
-          name,
-          text(req.body?.city, 60),
-          text(req.body?.address, 120),
-          text(req.body?.description, 500),
-          now(),
-        );
-      return venueDetails(findVenueBySlug(slug)!, user);
+  // Registration for a Wirtshaus: the venue and, without a login, its owner's
+  // account in one step. The account works for normal play as well.
+  api.post(
+    "/venues/register",
+    route(async (req) => {
+      const venue = readVenue(req.body?.venue);
+      if (req.user) {
+        const owned = db()
+          .prepare("SELECT COUNT(*) AS n FROM venues WHERE owner_id = ?")
+          .get(req.user.id) as { n: number };
+        if (owned.n >= 5) throw new HttpError(400, "too_many_venues");
+        return { venue: venueDetails(insertVenue(req.user.id, venue), req.user) };
+      }
+      rateLimit(req);
+      const account = await readAccount(req.body?.account);
+      db().exec("BEGIN");
+      try {
+        const user = insertAccount(account);
+        const created = insertVenue(user.id, venue);
+        db().exec("COMMIT");
+        return {
+          token: createSession(user.id),
+          user: ownUser(user),
+          venue: venueDetails(created, user),
+        };
+      } catch (e) {
+        db().exec("ROLLBACK");
+        throw e;
+      }
     }),
   );
 

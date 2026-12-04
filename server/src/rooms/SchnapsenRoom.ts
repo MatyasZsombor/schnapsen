@@ -13,6 +13,8 @@ import {
   parseSettings,
   presetOf,
   type Rules,
+  ONLINE_PRESET,
+  DEFAULT_DECK,
 } from "../game/rules.js";
 import {
   Branding,
@@ -143,17 +145,20 @@ export class SchnapsenRoom extends Room<{
 
     this.state.vsBot = options.bot === true;
     this.state.isPrivate = options.private === true;
+    // A Wirtshaus is for people at the venue: no games against the computer there.
+    if (this.venue && this.state.vsBot) throw new ServerError(400, "no_bot_at_venue");
 
-    // Rules and deck: house settings at a venue, otherwise the creator's choice.
-    // Online tables (matched with strangers) only offer the presets.
+    // Rules and deck: house settings at a venue, fixed rules online,
+    // the creator's choice at private and computer tables.
     if (this.venue) {
       const house = parseSettings(this.venue.settings);
       this.rules = house.rules;
       this.state.deck = house.deck;
+    } else if (this.isOnline) {
+      this.rules = parseRules(ONLINE_PRESET);
+      this.state.deck = DEFAULT_DECK;
     } else {
-      const rules = parseRules(options.rules);
-      const custom = this.state.isPrivate || this.state.vsBot;
-      this.rules = custom || presetOf(rules) !== "eigene" ? rules : parseRules(DEFAULT_PRESET);
+      this.rules = parseRules(options.rules);
       this.state.deck = parseDeck(options.deck);
     }
     this.state.rules = new TableRules({ ...this.rules, preset: presetOf(this.rules) });
@@ -340,6 +345,7 @@ export class SchnapsenRoom extends Room<{
     if (!this.matchRecorded && w?.userId && l?.userId) {
       this.matchRecorded = true;
       recordMatch({
+        kind: this.venue ? "venue" : this.state.isPrivate ? "private" : "online",
         venueId: this.venue?.id ?? null,
         winnerId: w.userId,
         loserId: l.userId,
@@ -429,6 +435,11 @@ export class SchnapsenRoom extends Room<{
     client.view = view;
   }
 
+  /** Open table without a venue: strangers meet, the result counts in the ranking. */
+  private get isOnline(): boolean {
+    return !this.venue && !this.state.isPrivate && !this.state.vsBot;
+  }
+
   private updateMetadata() {
     void this.setMetadata({
       players: [...this.state.players.values()].map((p) => p.name),
@@ -436,7 +447,7 @@ export class SchnapsenRoom extends Room<{
       venueName: this.state.venueName,
       bot: this.state.vsBot,
       private: this.state.isPrivate,
-      settings: this.venue ? "haus" : `${presetOf(this.rules)}|${this.state.deck}`,
+      settings: this.venue ? "haus" : this.isOnline ? "online" : "eigene",
       preset: presetOf(this.rules),
       deck: this.state.deck,
     });

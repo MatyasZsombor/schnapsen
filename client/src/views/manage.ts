@@ -7,6 +7,8 @@ import { query } from "../router";
 import { loading, pageTitle } from "./common";
 import { settingsForm, type Settings } from "./settings";
 
+import { enterVenue } from "../area";
+
 export async function manageView(root: HTMLElement, slug: string) {
   mount(root, loading());
   let venue: Venue;
@@ -16,6 +18,8 @@ export async function manageView(root: HTMLElement, slug: string) {
     mount(root, h("p", { class: "card-panel" }, errorText((e as Error).message)));
     return;
   }
+  enterVenue(venue.slug, venue.name);
+  document.dispatchEvent(new Event("area"));
   if (!venue.isOwner) {
     mount(root, h("p", { class: "card-panel" }, errorText("not_owner")));
     return;

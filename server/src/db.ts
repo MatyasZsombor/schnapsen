@@ -13,6 +13,8 @@ export interface UserRow {
   stripe_customer: string | null;
   wins: number;
   losses: number;
+  /** Needed for password resets. Older accounts may not have one yet. */
+  email: string | null;
 }
 
 export interface VenueRow {
@@ -46,6 +48,11 @@ CREATE TABLE IF NOT EXISTS users (
   wins INTEGER NOT NULL DEFAULT 0,
   losses INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -74,7 +81,8 @@ CREATE TABLE IF NOT EXISTS matches (
   loser_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   winner_points INTEGER NOT NULL,
   loser_points INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'online'
 );
 CREATE INDEX IF NOT EXISTS matches_venue ON matches(venue_id);
 `;
@@ -90,12 +98,26 @@ export function openDatabase(file: string): DatabaseSync {
 
 /** Columns added after the first release. */
 function migrate(db: DatabaseSync) {
-  const columns = (db.prepare("PRAGMA table_info(venues)").all() as { name: string }[]).map(
-    (c) => c.name,
-  );
-  if (!columns.includes("settings")) {
+  const columns = (table: string) =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!columns("venues").includes("settings")) {
     db.exec("ALTER TABLE venues ADD COLUMN settings TEXT NOT NULL DEFAULT ''");
   }
+  if (!columns("matches").includes("kind")) {
+    // Online and Wirtshaus games are counted apart from now on: the overall
+    // ranking only holds online games.
+    db.exec("ALTER TABLE matches ADD COLUMN kind TEXT NOT NULL DEFAULT 'online'");
+    db.exec("UPDATE matches SET kind = 'venue' WHERE venue_id IS NOT NULL");
+    db.exec(`UPDATE users SET
+      wins = (SELECT COUNT(*) FROM matches WHERE winner_id = users.id AND kind = 'online'),
+      losses = (SELECT COUNT(*) FROM matches WHERE loser_id = users.id AND kind = 'online')`);
+  }
+  if (!columns("users").includes("email")) {
+    db.exec("ALTER TABLE users ADD COLUMN email TEXT");
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email COLLATE NOCASE) WHERE email IS NOT NULL",
+  );
 }
 
 /** The app's database, opened on first use. */
@@ -119,8 +141,12 @@ export function findVenueById(id: number): VenueRow | undefined {
   return db().prepare("SELECT * FROM venues WHERE id = ?").get(id) as VenueRow | undefined;
 }
 
-/** Store a finished match and update both players' totals. */
+/**
+ * Store a finished match. Only online games count in the overall ranking
+ * (wins and losses); Wirtshaus games count in that venue's regulars' list.
+ */
 export function recordMatch(m: {
+  kind: "online" | "venue" | "private";
   venueId: number | null;
   winnerId: number;
   loserId: number;
@@ -129,8 +155,9 @@ export function recordMatch(m: {
 }) {
   const d = db();
   d.prepare(
-    "INSERT INTO matches (venue_id, winner_id, loser_id, winner_points, loser_points, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(m.venueId, m.winnerId, m.loserId, m.winnerPoints, m.loserPoints, now());
+    "INSERT INTO matches (kind, venue_id, winner_id, loser_id, winner_points, loser_points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(m.kind, m.venueId, m.winnerId, m.loserId, m.winnerPoints, m.loserPoints, now());
+  if (m.kind !== "online") return;
   d.prepare("UPDATE users SET wins = wins + 1 WHERE id = ?").run(m.winnerId);
   d.prepare("UPDATE users SET losses = losses + 1 WHERE id = ?").run(m.loserId);
 }

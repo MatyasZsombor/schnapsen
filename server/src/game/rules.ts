@@ -67,6 +67,12 @@ export const PRESETS = {
 export type PresetName = keyof typeof PRESETS;
 export const PRESET_NAMES = Object.keys(PRESETS) as PresetName[];
 export const DEFAULT_PRESET: PresetName = "weich";
+/**
+ * Online tables (strangers, counted in the ranking) always play these rules,
+ * so every ranked game is played the same way. Each player picks the cards
+ * they see; the deck does not change the rules.
+ */
+export const ONLINE_PRESET: PresetName = "weich";
 
 export const DECKS = ["doppeldeutsch", "einfachdeutsch", "franzoesisch"] as const;
 export type Deck = (typeof DECKS)[number];

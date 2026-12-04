@@ -8,6 +8,8 @@ export interface User {
   pro: boolean;
   wins: number;
   losses: number;
+  /** Empty for older accounts that have not added one yet. */
+  email: string;
 }
 
 export interface VenueSummary {
@@ -41,6 +43,8 @@ export interface Sponsor {
 export interface Config {
   payments: "stripe" | "demo" | "off";
   prices: { pro: string; venue: string };
+  /** "log": test mode, reset mails go to the server log. "off": no password reset. */
+  mail: "smtp" | "log" | "off";
 }
 
 export class ApiError extends Error {
@@ -58,7 +62,7 @@ export const session = {
   token: localStorage.getItem(TOKEN_KEY) ?? "",
   user: null as User | null,
   venues: [] as VenueSummary[],
-  config: { payments: "demo", prices: { pro: "", venue: "" } } as Config,
+  config: { payments: "demo", prices: { pro: "", venue: "" }, mail: "log" } as Config,
 };
 
 /** The Colyseus client: same host in production, port 2567 in development. */

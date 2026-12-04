@@ -45,7 +45,18 @@ export function rankingTable(rows: RankRow[], withLosses = true) {
 
 export async function rankingView(root: HTMLElement) {
   const box = h("section", { class: "card-panel" });
-  mount(root, pageTitle(t("rankingTitle")), box);
+  mount(
+    root,
+    pageTitle(t("rankingTitle"), t("rankingNote")),
+    box,
+    h(
+      "p",
+      { class: "muted small" },
+      t("rankingVenuesNote"),
+      " ",
+      h("a", { href: "#/regeln" }, t("onlineRulesLink")),
+    ),
+  );
   const rows = await api<RankRow[]>("/leaderboard").catch(() => []);
   box.append(rankingTable(rows));
 }

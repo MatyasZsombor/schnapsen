@@ -176,22 +176,30 @@ describe("SchnapsenRoom", () => {
     expect(room.state.deck).toBe("franzoesisch");
   });
 
-  it("matches online players only with the same rules and deck", async () => {
-    const [a, b, c] = [await createUser(), await createUser(), await createUser()];
+  it("plays online with the fixed online rules, whatever is asked for", async () => {
+    const [a, b] = [await createUser(), await createUser()];
     const join = async (token: string, rules: string, deck: string) => {
       colyseus.sdk.auth.token = token;
-      return colyseus.sdk.joinOrCreate("schnapsen", {
-        venue: "",
-        settings: `${rules}|${deck}`,
-        rules,
-        deck,
-      });
+      return colyseus.sdk.joinOrCreate("schnapsen", { venue: "", settings: "online", rules, deck });
     };
-    const soft = await join(a.token, "weich", "doppeldeutsch");
-    const sharp = await join(b.token, "scharf", "doppeldeutsch");
-    expect(sharp.roomId).not.toBe(soft.roomId);
-    const soft2 = await join(c.token, "weich", "doppeldeutsch");
-    expect(soft2.roomId).toBe(soft.roomId);
+    const first = await join(a.token, "scharf", "franzoesisch");
+    const second = await join(b.token, "turnier", "einfachdeutsch");
+    expect(second.roomId).toBe(first.roomId);
+    const room = colyseus.getRoomById(first.roomId) as unknown as SchnapsenRoom;
+    expect(room.state.rules.preset).toBe("weich");
+  });
+
+  it("allows no computer opponent at a Wirtshaus", async () => {
+    const owner = await createUser();
+    db()
+      .prepare(
+        "INSERT INTO venues (owner_id, slug, name, created_at) VALUES (?, 'ohne-bot', 'Ohne Bot', 0)",
+      )
+      .run(owner.id);
+    colyseus.sdk.auth.token = owner.token;
+    await expect(
+      colyseus.sdk.create("schnapsen", { bot: true, venue: "ohne-bot" }),
+    ).rejects.toThrow();
   });
 
   it("keeps taken tricks face down in scharf play", async () => {
@@ -217,5 +225,34 @@ describe("SchnapsenRoom", () => {
     await a.leave(true);
     await vi.waitFor(() => expect(room.state.phase).toBe("matchOver"));
     expect(room.state.matchWinner).toBe(1);
+  });
+
+  it("counts only online games in the overall ranking", async () => {
+    const totals = (id: number) =>
+      db().prepare("SELECT wins, losses FROM users WHERE id = ?").get(id) as {
+        wins: number;
+        losses: number;
+      };
+    // Online table.
+    const online = await table();
+    await online.a.leave(true);
+    await vi.waitFor(() => expect(online.room.state.phase).toBe("matchOver"));
+    expect(totals(online.bob.id)).toEqual({ wins: 1, losses: 0 });
+
+    // Private table: recorded, but not in the ranking.
+    const [c, d] = [await createUser(), await createUser()];
+    colyseus.sdk.auth.token = c.token;
+    const room = (await colyseus.createRoom("schnapsen", {
+      private: true,
+    })) as unknown as SchnapsenRoom;
+    const cc = await join(room, c.token);
+    await join(room, d.token);
+    await cc.leave(true);
+    await vi.waitFor(() => expect(room.state.phase).toBe("matchOver"));
+    expect(totals(d.id)).toEqual({ wins: 0, losses: 0 });
+    const kind = db().prepare("SELECT kind FROM matches WHERE winner_id = ?").get(d.id) as {
+      kind: string;
+    };
+    expect(kind.kind).toBe("private");
   });
 });

@@ -1,3 +1,5 @@
+import { home } from "../area";
+import { storedSettings } from "../views/settings";
 import {
   POINTS,
   beats,
@@ -47,7 +49,7 @@ export function leaveGameView() {
 
 export function gameView(root: HTMLElement) {
   if (!current) {
-    navigate("#/");
+    navigate(home());
     return;
   }
   const room: GameRoom = current;
@@ -121,7 +123,7 @@ export function gameView(root: HTMLElement) {
             if (!confirm(t("leaveConfirm"))) return;
           }
           await leaveTable();
-          navigate("#/");
+          navigate(home());
         },
       },
     },
@@ -173,9 +175,12 @@ export function gameView(root: HTMLElement) {
     const backImage = ads ? (state.branding?.cardBack ?? "") : "";
     const rules = state.rules;
 
-    // The table's deck: redraw every card when it changes.
-    if (state.deck && state.deck !== deck) {
-      setDeck(state.deck);
+    // The table's deck: redraw every card when it changes. Online the rules
+    // are fixed and each player sees the cards they chose.
+    const online = !state.venueSlug && !state.isPrivate && !state.vsBot;
+    const tableDeck = online ? storedSettings().deck : state.deck;
+    if (tableDeck && tableDeck !== deck) {
+      setDeck(tableDeck);
       for (const key of ["oppHand", "myHand", "trick", "stock"] as const) rendered[key] = "";
       mount(trick);
       rendered.trickCount = 0;
@@ -189,9 +194,10 @@ export function gameView(root: HTMLElement) {
       t("appName"),
       state.vsBot ? t("vsComputer") : "",
       state.venueName ? t("atVenue", { name: state.venueName }) : "",
+      online ? `· ${t("onlineTable")}` : "",
       state.handNumber ? `· ${t("handNo", { n: state.handNumber })}` : "",
       rules ? `· ${t(`preset_${rules.preset}` as "preset_weich")}` : "",
-      state.deck ? `· ${t(`deck_${state.deck}` as "deck_doppeldeutsch")}` : "",
+      tableDeck ? `· ${t(`deck_${tableDeck}` as "deck_doppeldeutsch")}` : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -725,7 +731,7 @@ export function gameView(root: HTMLElement) {
                 on: {
                   click: async () => {
                     await leaveTable();
-                    navigate(state.venueSlug ? `#/v/${state.venueSlug}` : "#/");
+                    navigate(home());
                   },
                 },
               },
@@ -798,7 +804,10 @@ export function gameView(root: HTMLElement) {
           opp?.left ? h("p", null, t("opponentLeft", { name: oppLabel })) : null,
           h(
             "button",
-            { class: "btn primary", on: { click: () => leaveTable().then(() => navigate("#/")) } },
+            {
+              class: "btn primary",
+              on: { click: () => leaveTable().then(() => navigate(home())) },
+            },
             t("toLobby"),
           ),
         ),

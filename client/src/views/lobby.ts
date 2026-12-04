@@ -4,7 +4,6 @@ import { h, mount } from "../dom";
 import { t } from "../i18n";
 import { joinTable } from "../game/connection";
 import { pageTitle, sponsorSlot } from "./common";
-import { presetOf } from "../../../server/src/game/rules";
 import { settingsForm, storeSettings, storedSettings } from "./settings";
 import { rankingTable, type RankRow } from "./ranking";
 
@@ -55,6 +54,13 @@ export async function lobbyView(root: HTMLElement) {
           h("a", { href: "#/login", class: "btn primary" }, t("login")),
           h("a", { href: "#/register", class: "btn" }, t("register")),
         ),
+        h(
+          "p",
+          { class: "muted" },
+          t("venueRegQuestion"),
+          " ",
+          h("a", { href: "#/wirtshaus-registrieren" }, t("venueRegLink")),
+        ),
       ),
       sponsorSlot(),
     );
@@ -63,18 +69,16 @@ export async function lobbyView(root: HTMLElement) {
 
   // Rules and deck for the tables this player opens.
   let settings = storedSettings();
-  const onlineCard = playCard(t("playOnline"), t("playOnlineText"), t("find"), () => {
-    const preset = presetOf(settings.rules);
-    if (preset !== "eigene") void joinTable({ rules: preset, deck: settings.deck });
-  });
-  const onlineHint = h("p", { class: "muted small", hidden: true }, t("onlineNeedsPreset"));
-  onlineCard.append(onlineHint);
-  const syncOnline = () => {
-    const custom = presetOf(settings.rules) === "eigene";
-    (onlineCard.querySelector("button") as HTMLButtonElement).disabled = custom;
-    onlineHint.hidden = !custom;
-  };
-  syncOnline();
+  const onlineCard = playCard(t("playOnline"), t("playOnlineText"), t("find"), () => joinTable({}));
+  onlineCard.append(
+    h(
+      "p",
+      { class: "muted small" },
+      t("onlineRulesNote"),
+      " ",
+      h("a", { href: "#/regeln" }, t("onlineRulesLink")),
+    ),
+  );
 
   const options = h(
     "div",
@@ -96,17 +100,26 @@ export async function lobbyView(root: HTMLElement) {
     settingsForm(settings, (next) => {
       settings = next;
       storeSettings(next);
-      syncOnline();
     }),
   );
 
-  const ranking = h("section", { class: "card-panel" }, h("h2", null, t("rankingTitle")));
+  const ranking = h(
+    "section",
+    { class: "card-panel" },
+    h("h2", null, t("rankingTitle")),
+    h("p", { class: "muted small" }, t("rankingNote")),
+  );
   const venues = h(
     "section",
     { class: "card-panel" },
     h("h2", null, t("venuesTitle")),
     h("p", null, t("venuesText")),
-    h("a", { href: "#/wirtshaeuser", class: "btn" }, t("navVenues")),
+    h(
+      "div",
+      { class: "row" },
+      h("a", { href: "#/wirtshaeuser", class: "btn" }, t("navVenues")),
+      h("a", { href: "#/wirtshaus-registrieren", class: "btn ghost" }, t("venueRegLink")),
+    ),
   );
 
   mount(

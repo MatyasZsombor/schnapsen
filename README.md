@@ -26,12 +26,18 @@ scharfes Spiel mit französischen Karten, Regeln und Sprache.
   (nach [pagat.com](https://www.pagat.com/marriage/schnaps.html) und der
   [deutschen Wikipedia](https://de.wikipedia.org/wiki/Schnapsen))
 - **Kartenblätter**: doppeldeutsch, einfachdeutsch oder französisch
-- **Tisch-Einstellungen**: wer einen Tisch eröffnet, wählt Regeln und Blatt; im Wirtshaus
-  gelten die Hausregeln des Wirts; online treffen sich nur Spieler mit gleichen Einstellungen
+- **Tisch-Einstellungen**: gegen den Computer und an privaten Tischen wählt man Regeln und
+  Blatt selbst; online wird immer weich gespielt (das Blatt wählt jeder für sich); im
+  Wirtshaus gelten die Hausregeln des Wirts
 - **Tische**: gegen den Computer, Online-Gegner, privater Tisch per Link, Tisch im Wirtshaus;
   45 Sekunden pro Zug, Wiederverbinden nach Abbruch, Revanche
-- **Konten**: Benutzername und Passwort, Siege und Niederlagen, Rangliste
-- **Wirtshäuser**: eigene Seite, offene Tische, Stammtisch-Rangliste, QR-Code zum Drucken
+- **Zwei Bereiche, ein Konto**: der Hauptbereich mit Online-Spiel, Computergegner, privaten
+  Tischen und Rangliste; jedes Wirtshaus mit eigenem Bereich (über Link oder QR-Code), in
+  dem es nur seine Tische, Hausregeln und Stammgäste gibt
+- **Konten**: Benutzername, E-Mail und Passwort, Passwort zurücksetzen per E-Mail-Link,
+  Rangliste aus Online-Spielen
+- **Wirtshäuser**: eigene Registrierung (Wirtshaus und Konto in einem Schritt), eigene Seite,
+  offene Tische, Stammtisch-Rangliste, QR-Code zum Drucken
 - **Werbepaket** (Wirtshäuser): eigene Kartenrückseite, eigener Tischhintergrund,
   Werbespruch und Link, an eigenen Tischen, an Online-Tischen und in der Lobby
 - **Pro** (Spieler): keine Werbung, immer klassisches Blatt und klassischer Tisch
@@ -93,7 +99,7 @@ sofort, ohne etwas zu verrechnen.
 ## Betrieb
 
 ```sh
-cp .env.example .env   # PUBLIC_URL und Stripe-Daten eintragen
+cp .env.example .env   # PUBLIC_URL, Stripe- und SMTP-Daten eintragen
 docker compose up -d --build
 ```
 
@@ -112,6 +118,13 @@ müssen durchgereicht werden.
 3. Das Kundenportal aktivieren, damit Kunden ihr Abo selbst kündigen können.
 
 Ohne Stripe-Daten sind Buchungen in Produktion gesperrt.
+
+### E-Mail
+
+Für „Passwort vergessen“ braucht der Server ein SMTP-Postfach: `SMTP_URL`
+(zum Beispiel `smtps://benutzer:passwort@smtp.example.at:465`) und `MAIL_FROM`.
+Ohne SMTP ist das Zurücksetzen in Produktion abgeschaltet; in der Entwicklung
+stehen die E-Mails samt Link im Server-Log.
 
 ### Vor dem Start mit echten Kunden
 

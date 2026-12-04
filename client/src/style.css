@@ -1614,3 +1614,115 @@ button.pile.empty {
 .house-rules > .btn {
   margin-top: 0.8rem;
 }
+
+.notice {
+  background: #fff7e0;
+  border: 1px solid #e8cf8a;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin: 0;
+}
+
+/* Rules page: variants and decks */
+
+.rules + .rules {
+  margin-top: 1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.variant-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6rem 0;
+}
+
+.variant-table th,
+.variant-table td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.variant-table thead th {
+  font-family: var(--serif);
+}
+
+.variant-table tbody th {
+  font-weight: 400;
+}
+
+.variant-table td {
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.variant-table td.on {
+  color: var(--green);
+}
+
+.variant-table td.off {
+  color: var(--muted);
+}
+
+.rules-decks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+
+.rules-deck {
+  margin: 0;
+}
+
+.rules-deck .mini-cards {
+  --card-w: 52px;
+}
+
+.rules-deck figcaption {
+  margin-top: 0.4rem;
+  font-weight: 600;
+}
+
+/* Wirtshaus area: the venue's own header */
+
+body.venue-area .site-header {
+  background: linear-gradient(#3b2a14, #2a1d0c);
+  border-bottom-color: #b8862b;
+}
+
+body.venue-area .brand {
+  font-style: italic;
+}
+
+.applies ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.online-mark {
+  display: block;
+  font-family: var(--sans, inherit);
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--green);
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.6;
+}
+
+.form-grid.inner {
+  padding: 0;
+  margin: 0;
+}
+
+.venue-reg-hint {
+  margin-top: 0.4rem;
+}

@@ -6,6 +6,7 @@ import { joinTable } from "../game/connection";
 import { loading, showAds } from "./common";
 import { settingsSummary } from "./settings";
 import { rankingTable, type RankRow } from "./ranking";
+import { enterVenue } from "../area";
 
 interface Table {
   roomId: string;
@@ -23,6 +24,8 @@ export async function venueView(root: HTMLElement, slug: string) {
     return;
   }
   const { venue, leaderboard } = data;
+  enterVenue(venue.slug, venue.name);
+  document.dispatchEvent(new Event("area"));
   const branded = venue.sponsor && showAds();
 
   const header = h(
@@ -60,6 +63,8 @@ export async function venueView(root: HTMLElement, slug: string) {
           { class: "house-summary" },
           h("strong", null, `${t("houseRules")}: `),
           settingsSummary(venue.settings.preset, venue.settings.deck),
+          " ",
+          h("a", { href: "#/regeln" }, t("houseRulesLink")),
         ),
         h(
           "div",
@@ -105,6 +110,7 @@ export async function venueView(root: HTMLElement, slug: string) {
         "section",
         { class: "card-panel" },
         h("h2", null, t("regulars")),
+        h("p", { class: "muted small" }, t("regularsNote")),
         leaderboard.length
           ? rankingTable(leaderboard, false)
           : h("p", { class: "muted" }, t("noGamesYet")),

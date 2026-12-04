@@ -38,5 +38,23 @@ export const priceLabels = {
   venue: env.PRICE_VENUE_LABEL ?? "9,90 € / Monat",
 };
 
+export const mail = {
+  /** For example smtps://user:password@smtp.example.com:465 */
+  smtpUrl: env.SMTP_URL ?? "",
+  from: env.MAIL_FROM ?? "Schnapsen <noreply@localhost>",
+};
+
+export type MailMode = "smtp" | "log" | "off";
+
+/**
+ * SMTP when configured. Otherwise mails are written to the server log, which
+ * is never done in production unless MAIL_DEMO=1.
+ */
+export const mailMode: MailMode = mail.smtpUrl
+  ? "smtp"
+  : !isProduction || env.MAIL_DEMO === "1"
+    ? "log"
+    : "off";
+
 /** Max size of an uploaded image. */
 export const maxUploadBytes = 2 * 1024 * 1024;

@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { createApiRouter, slugify } from "../src/api/router.js";
 import { verifyStripeSignature } from "../src/api/stripe.js";
+import { db } from "../src/db.js";
+import { loggedMails } from "../src/mail.js";
 
 let server: Server;
 let base = "";
@@ -36,22 +38,38 @@ async function call(path: string, init: { method?: string; body?: unknown; token
 }
 
 async function register(username: string) {
-  const res = await call("/auth/register", { body: { username, password: "geheim123" } });
+  const res = await call("/auth/register", {
+    body: { username, email: `${username.toLowerCase()}@example.at`, password: "geheim123" },
+  });
   return res.body.token as string;
 }
 
 describe("accounts", () => {
   it("registers, logs in and out", async () => {
     const reg = await call("/auth/register", {
-      body: { username: "Hansi", password: "geheim123" },
+      body: { username: "Hansi", email: "Hansi@Example.at", password: "geheim123" },
     });
     expect(reg.status).toBe(200);
-    expect(reg.body.user).toMatchObject({ username: "Hansi", pro: false });
+    expect(reg.body.user).toMatchObject({
+      username: "Hansi",
+      pro: false,
+      email: "hansi@example.at",
+    });
 
     const dup = await call("/auth/register", {
-      body: { username: "hansi", password: "geheim123" },
+      body: { username: "hansi", email: "other@example.at", password: "geheim123" },
     });
     expect(dup.status).toBe(409);
+    const dupMail = await call("/auth/register", {
+      body: { username: "Hansi2", email: "HANSI@example.at", password: "geheim123" },
+    });
+    expect(dupMail.body.error).toBe("email_taken");
+
+    // Login with the email address works too.
+    const byMail = await call("/auth/login", {
+      body: { username: "hansi@example.at", password: "geheim123" },
+    });
+    expect(byMail.status).toBe(200);
 
     const bad = await call("/auth/login", { body: { username: "Hansi", password: "falsch!!" } });
     expect(bad.status).toBe(401);
@@ -71,6 +89,116 @@ describe("accounts", () => {
     expect(
       (await call("/auth/register", { body: { username: "Franz", password: "kurz" } })).status,
     ).toBe(400);
+    const noMail = await call("/auth/register", {
+      body: { username: "Franz", email: "keine-adresse", password: "geheim123" },
+    });
+    expect(noMail.body.error).toBe("invalid_email");
+  });
+
+  it("resets a forgotten password with a one-time link", async () => {
+    const old = await register("Vergesslich");
+    loggedMails.length = 0;
+
+    // Unknown addresses get the same answer and no mail.
+    expect((await call("/auth/forgot", { body: { email: "niemand@example.at" } })).body).toEqual({
+      ok: true,
+    });
+    expect(loggedMails).toHaveLength(0);
+
+    await call("/auth/forgot", { body: { email: "VERGESSLICH@example.at" } });
+    expect(loggedMails).toHaveLength(1);
+    expect(loggedMails[0].to).toBe("vergesslich@example.at");
+    const token = /token=([\w-]+)/.exec(loggedMails[0].text)![1];
+
+    const tooShort = await call("/auth/reset", { body: { token, password: "kurz" } });
+    expect(tooShort.body.error).toBe("invalid_password");
+
+    const reset = await call("/auth/reset", { body: { token, password: "neuesPasswort" } });
+    expect(reset.status).toBe(200);
+    expect(reset.body.user.username).toBe("Vergesslich");
+    // Old sessions end; the new password works; the link works only once.
+    expect((await call("/me", { token: old })).status).toBe(401);
+    const login = await call("/auth/login", {
+      body: { username: "Vergesslich", password: "neuesPasswort" },
+    });
+    expect(login.status).toBe(200);
+    const again = await call("/auth/reset", { body: { token, password: "nochmalNeu1" } });
+    expect(again.body.error).toBe("invalid_token");
+  });
+
+  it("does not accept expired reset links", async () => {
+    await register("Spaet");
+    loggedMails.length = 0;
+    await call("/auth/forgot", { body: { email: "spaet@example.at" } });
+    const token = /token=([\w-]+)/.exec(loggedMails[0].text)![1];
+    db().prepare("UPDATE password_resets SET expires_at = 0").run();
+    const reset = await call("/auth/reset", { body: { token, password: "neuesPasswort" } });
+    expect(reset.body.error).toBe("invalid_token");
+  });
+
+  it("changes email and password with the current password", async () => {
+    const token = await register("Umzug");
+    const wrong = await call("/me", {
+      method: "PATCH",
+      token,
+      body: { currentPassword: "falsch123", email: "neu@example.at" },
+    });
+    expect(wrong.status).toBe(401);
+    const ok = await call("/me", {
+      method: "PATCH",
+      token,
+      body: { currentPassword: "geheim123", email: "neu@example.at", newPassword: "nochGeheimer" },
+    });
+    expect(ok.body.user.email).toBe("neu@example.at");
+    expect((await call("/me", { token })).status).toBe(200);
+    const login = await call("/auth/login", {
+      body: { username: "neu@example.at", password: "nochGeheimer" },
+    });
+    expect(login.status).toBe(200);
+  });
+});
+
+describe("Wirtshaus registration", () => {
+  it("creates the owner's account and the venue in one step", async () => {
+    const res = await call("/venues/register", {
+      body: {
+        venue: { name: "Gasthaus Zur Linde", city: "Graz" },
+        account: { username: "LindenWirt", email: "linde@example.at", password: "geheim123" },
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.venue).toMatchObject({
+      name: "Gasthaus Zur Linde",
+      slug: "gasthaus-zur-linde",
+    });
+    const me = await call("/me", { token: res.body.token });
+    expect(me.body.venues.map((v: { slug: string }) => v.slug)).toEqual(["gasthaus-zur-linde"]);
+    // The same account logs in normally.
+    const login = await call("/auth/login", {
+      body: { username: "LindenWirt", password: "geheim123" },
+    });
+    expect(login.status).toBe(200);
+  });
+
+  it("creates nothing when the account is invalid", async () => {
+    const res = await call("/venues/register", {
+      body: {
+        venue: { name: "Halbes Haus" },
+        account: { username: "Halb", email: "kaputt", password: "geheim123" },
+      },
+    });
+    expect(res.body.error).toBe("invalid_email");
+    expect((await call("/venues/halbes-haus")).status).toBe(404);
+  });
+
+  it("adds a venue to a logged-in account", async () => {
+    const token = await register("Zweitwirt");
+    const res = await call("/venues/register", {
+      token,
+      body: { venue: { name: "Zweites Haus" } },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.token).toBeUndefined();
   });
 });
 

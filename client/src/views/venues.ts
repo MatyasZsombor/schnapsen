@@ -1,7 +1,6 @@
-import { api, session, type Venue, type VenueSummary } from "../api";
-import { formValues, h, mount, toast } from "../dom";
-import { errorText, t } from "../i18n";
-import { navigate } from "../router";
+import { api, type VenueSummary } from "../api";
+import { h, mount } from "../dom";
+import { t } from "../i18n";
 import { pageTitle, sponsorSlot } from "./common";
 
 export async function venuesView(root: HTMLElement) {
@@ -37,7 +36,13 @@ export async function venuesView(root: HTMLElement) {
     timer = window.setTimeout(load, 250);
   });
 
-  const add = session.user ? addVenueForm() : null;
+  const add = h(
+    "section",
+    { class: "card-panel" },
+    h("h2", null, t("venueRegQuestion")),
+    h("p", null, t("addVenueText")),
+    h("a", { href: "#/wirtshaus-registrieren", class: "btn primary" }, t("venueRegLink")),
+  );
 
   mount(
     root,
@@ -47,34 +52,4 @@ export async function venuesView(root: HTMLElement) {
     add,
   );
   await load();
-}
-
-function addVenueForm() {
-  const form = h(
-    "form",
-    { class: "card-panel form-grid" },
-    h("h2", null, t("addVenue")),
-    h("p", { class: "muted span" }, t("addVenueText")),
-    h("label", null, t("venueName"), h("input", { name: "name", required: true, maxLength: 60 })),
-    h("label", null, t("city"), h("input", { name: "city", maxLength: 60 })),
-    h("label", { class: "span" }, t("address"), h("input", { name: "address", maxLength: 120 })),
-    h(
-      "label",
-      { class: "span" },
-      t("description"),
-      h("textarea", { name: "description", maxLength: 500, rows: 3 }),
-    ),
-    h("div", { class: "span" }, h("button", { type: "submit", class: "btn primary" }, t("create"))),
-  );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    try {
-      const venue = await api<Venue>("/venues", { body: formValues(form) });
-      session.venues.push(venue);
-      navigate(`#/manage/${venue.slug}`);
-    } catch (e) {
-      toast(errorText((e as Error).message), "error");
-    }
-  });
-  return form;
 }

@@ -1,6 +1,17 @@
+import {
+  DECKS,
+  PRESETS,
+  ONLINE_PRESET,
+  PRESET_NAMES,
+  RULE_KEYS,
+} from "../../../server/src/game/rules";
+import { cardFace } from "../cards";
 import { h, mount } from "../dom";
-import { lang } from "../i18n";
+import { lang, t } from "../i18n";
 import { pageTitle } from "./common";
+import { api, type Venue } from "../api";
+import { area } from "../area";
+import { settingsSummary } from "./settings";
 
 const RULES = {
   de: {
@@ -123,17 +134,174 @@ const RULES = {
   },
 };
 
+const VARIANT_TITLES = ["Regelvarianten", "Rule variants"];
+const DECK_TITLES = ["Karten", "Cards"];
+
 export function rulesView(root: HTMLElement) {
   const rules = RULES[lang];
+  const find = (titles: string[]) => rules.sections.find(([title]) => titles.includes(title));
+  const variants = find(VARIANT_TITLES);
+  const decks = find(DECK_TITLES);
+  const basic = rules.sections.filter((s) => s !== variants && s !== decks);
+  const yes = lang === "de" ? "ja" : "yes";
+  const no = lang === "de" ? "nein" : "no";
+
+  // Which rule each preset uses.
+  const variantTable = h(
+    "div",
+    { class: "table-scroll" },
+    h(
+      "table",
+      { class: "variant-table" },
+      h(
+        "thead",
+        null,
+        h(
+          "tr",
+          null,
+          h("th", { scope: "col" }, t("rulesTitle")),
+          ...PRESET_NAMES.map((name) =>
+            h(
+              "th",
+              { scope: "col" },
+              t(`preset_${name}`),
+              !area && name === ONLINE_PRESET
+                ? h("small", { class: "online-mark" }, t("onlineTable"))
+                : null,
+            ),
+          ),
+        ),
+      ),
+      h(
+        "tbody",
+        null,
+        ...RULE_KEYS.map((key) =>
+          h(
+            "tr",
+            null,
+            h("th", { scope: "row" }, t(`rule_${key}`)),
+            ...PRESET_NAMES.map((name) =>
+              h("td", { class: PRESETS[name][key] ? "on" : "off" }, PRESETS[name][key] ? yes : no),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  const deckList = h(
+    "div",
+    { class: "rules-decks" },
+    ...DECKS.map((deck) =>
+      h(
+        "figure",
+        { class: "rules-deck" },
+        h(
+          "div",
+          { class: "mini-cards" },
+          ...(["A", "10", "K", "Q", "J"] as const).map((rank) =>
+            cardFace({ suit: "hearts", rank }, "div", deck),
+          ),
+        ),
+        h("figcaption", null, t(`deck_${deck}`)),
+      ),
+    ),
+  );
+
+  // Which rules apply here: the house rules in a Wirtshaus, the fixed online
+  // rules on the main site.
+  const applies = h("section", { class: "card-panel rules applies" });
+  if (area) {
+    const slug = area.slug;
+    mount(applies, h("h2", null, t("houseRules")));
+    void api<{ venue: Venue }>(`/venues/${encodeURIComponent(slug)}`)
+      .then(({ venue }) => {
+        mount(
+          applies,
+          h("h2", null, t("houseRulesOf", { name: venue.name })),
+          h(
+            "p",
+            null,
+            h("strong", null, settingsSummary(venue.settings.preset, venue.settings.deck)),
+          ),
+          venue.settings.preset === "eigene"
+            ? h(
+                "ul",
+                null,
+                ...RULE_KEYS.map((key) =>
+                  h("li", null, `${t(`rule_${key}`)}: ${venue.settings.rules[key] ? yes : no}`),
+                ),
+              )
+            : null,
+          h("p", { class: "muted small" }, t("houseRulesHere")),
+        );
+      })
+      .catch(() => applies.remove());
+  } else {
+    mount(
+      applies,
+      h("h2", null, t("whichRules")),
+      h(
+        "ul",
+        null,
+        h("li", null, t("whichOnline")),
+        h("li", null, t("whichOwn")),
+        h("li", null, t("whichVenue")),
+      ),
+    );
+  }
+
   mount(
     root,
     pageTitle(rules.title, rules.intro),
+    applies,
     h(
       "div",
       { class: "card-panel rules" },
-      ...rules.sections.map(([title, text]) =>
-        h("section", null, h("h2", null, title), h("p", null, text)),
-      ),
+      ...basic.map(([title, text]) => h("section", null, h("h2", null, title), h("p", null, text))),
     ),
+    variants
+      ? h(
+          "section",
+          { class: "card-panel rules", id: "varianten" },
+          h("h2", null, variants[0]),
+          h("p", null, variants[1]),
+          variantTable,
+          h(
+            "p",
+            { class: "muted small" },
+            t("rulesSource"),
+            " ",
+            h(
+              "a",
+              {
+                href: "https://www.pagat.com/marriage/schnaps.html",
+                target: "_blank",
+                rel: "noopener",
+              },
+              "pagat.com",
+            ),
+            " · ",
+            h(
+              "a",
+              {
+                href: "https://de.wikipedia.org/wiki/Schnapsen",
+                target: "_blank",
+                rel: "noopener",
+              },
+              "Wikipedia",
+            ),
+          ),
+        )
+      : null,
+    decks
+      ? h(
+          "section",
+          { class: "card-panel rules", id: "karten" },
+          h("h2", null, decks[0]),
+          h("p", null, decks[1]),
+          deckList,
+        )
+      : null,
   );
 }

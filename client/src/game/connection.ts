@@ -1,3 +1,4 @@
+import { home } from "../area";
 import type { Room } from "@colyseus/sdk";
 import type { SchnapsenRoom } from "../../../server/src/rooms/SchnapsenRoom";
 import type { GameState } from "../../../server/src/rooms/schema/GameState";
@@ -21,7 +22,7 @@ function setRoom(room: GameRoom) {
     current = null;
     sessionStorage.removeItem(RECONNECT_KEY);
     document.dispatchEvent(new Event("table"));
-    if (currentPath() === "/game") navigate("#/");
+    if (currentPath() === "/game") navigate(home());
   });
   document.dispatchEvent(new Event("table"));
 }
@@ -64,16 +65,12 @@ export async function joinTable(options: JoinOptions) {
         deck: options.deck,
       })) as GameRoom;
     } else {
-      // Matchmaking: at a venue everyone plays the house rules; online only
-      // players with the same rule preset and deck meet.
+      // Matchmaking: at a venue everyone plays the house rules, online
+      // everyone plays the fixed online rules (each sees their own deck).
       const venue = options.venue ?? "";
-      const preset = typeof options.rules === "string" ? options.rules : "weich";
-      const deck = options.deck ?? "doppeldeutsch";
       room = (await colyseus.joinOrCreate("schnapsen", {
         venue,
-        settings: venue ? "haus" : `${preset}|${deck}`,
-        rules: preset,
-        deck,
+        settings: venue ? "haus" : "online",
       })) as GameRoom;
     }
     setRoom(room);
@@ -82,7 +79,7 @@ export async function joinTable(options: JoinOptions) {
     const message = (e as Error).message;
     const code = /not found|locked|full/i.test(message) ? "table_gone" : message;
     toast(errorText(code), "error");
-    if (currentPath() !== "/") navigate("#/");
+    if (currentPath() !== "/") navigate(home());
   }
 }
 
