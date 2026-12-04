@@ -1,6 +1,7 @@
 import type { Deck, Rules } from "../../server/src/game/rules";
 import { ColyseusSDK } from "@colyseus/sdk";
 import { checkinFor } from "./area";
+import { BASE } from "./base";
 import type server from "../../server/src/app.config";
 
 export interface User {
@@ -76,7 +77,7 @@ function serverUrl(): string {
   if (configured) return configured;
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   const host = import.meta.env.DEV ? `${location.hostname}:2567` : location.host;
-  return `${protocol}://${host}`;
+  return `${protocol}://${host}${import.meta.env.DEV ? "" : BASE}`;
 }
 
 export const colyseus = new ColyseusSDK<typeof server>(serverUrl());
@@ -111,7 +112,7 @@ export async function api<T>(
 
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${BASE}/api${path}`, {
       method: init.method ?? (body ? "POST" : "GET"),
       headers,
       body,

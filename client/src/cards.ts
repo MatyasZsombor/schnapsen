@@ -1,3 +1,4 @@
+import { BASE } from "./base";
 /**
  * Card drawings. Everything is SVG drawn here (no image files). Two decks,
  * chosen per table:
@@ -430,7 +431,7 @@ function face(rank: string, suit: string, d: Deck): SVGElement {
 
 /** Only our own upload URLs go into CSS. */
 export function cssImage(url: string): string {
-  return /^\/uploads\/[\w.-]+$/.test(url) ? `url("${url}")` : "none";
+  return /^\/uploads\/[\w.-]+$/.test(url) ? `url("${BASE}${url}")` : "none";
 }
 
 export interface CardLike {

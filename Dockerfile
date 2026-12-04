@@ -6,7 +6,10 @@ COPY server/package.json server/
 COPY client/package.json client/
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --omit=dev
+# Path the site is served under behind a reverse proxy, e.g. /schnapsen
+# (the proxy strips it). Empty: the root of the domain.
+ARG BASE_PATH=""
+RUN BASE_PATH="$BASE_PATH" npm run build && npm prune --omit=dev
 
 # Run
 FROM node:24-slim

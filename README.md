@@ -106,6 +106,11 @@ cp .env.example .env   # PUBLIC_URL, Stripe- und SMTP-Daten eintragen
 docker compose up -d --build
 ```
 
+Soll die Seite unter einem Unterpfad laufen (etwa `https://host/schnapsen`, wenn es
+keine eigene Subdomain gibt), das Image mit `--build-arg BASE_PATH=/schnapsen` bauen,
+`PUBLIC_URL` mit Pfad setzen und den Pfad im Reverse-Proxy abschneiden (Caddy:
+`handle_path /schnapsen/*`).
+
 Der Container hört auf Port 2567 und speichert Datenbank und Bilder im Volume
 `/data`. Davor gehört ein Reverse-Proxy mit HTTPS (zum Beispiel Caddy); WebSockets
 müssen durchgereicht werden.
