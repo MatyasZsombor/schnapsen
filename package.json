@@ -17,10 +17,12 @@
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "spec": "openspec validate --all --strict"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fission-ai/openspec": "^2.3.0",
     "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",

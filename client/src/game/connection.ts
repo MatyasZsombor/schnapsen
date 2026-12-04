@@ -1,0 +1,93 @@
+import type { Room } from "@colyseus/sdk";
+import type { SchnapsenRoom } from "../../../server/src/rooms/SchnapsenRoom";
+import type { GameState } from "../../../server/src/rooms/schema/GameState";
+import { colyseus, session } from "../api";
+import { toast } from "../dom";
+import { errorText } from "../i18n";
+import { currentPath, navigate } from "../router";
+
+export type GameRoom = Room<SchnapsenRoom, GameState>;
+
+const RECONNECT_KEY = "reconnect";
+
+/** The table the player sits at, if any. */
+export let current: GameRoom | null = null;
+
+function setRoom(room: GameRoom) {
+  current = room;
+  sessionStorage.setItem(RECONNECT_KEY, room.reconnectionToken);
+  room.onLeave(() => {
+    if (current !== room) return;
+    current = null;
+    sessionStorage.removeItem(RECONNECT_KEY);
+    document.dispatchEvent(new Event("table"));
+    if (currentPath() === "/game") navigate("#/");
+  });
+  document.dispatchEvent(new Event("table"));
+}
+
+export interface JoinOptions {
+  bot?: boolean;
+  private?: boolean;
+  venue?: string;
+  roomId?: string;
+}
+
+/** Sit down at a table and open the game view. */
+export async function joinTable(options: JoinOptions) {
+  if (!session.user) {
+    sessionStorage.setItem("afterLogin", location.hash || "#/");
+    navigate("#/login");
+    return;
+  }
+  if (current) {
+    if (options.roomId && current.roomId === options.roomId) {
+      navigate("#/game");
+      return;
+    }
+    await current.leave(true).catch(() => {});
+    current = null;
+  }
+  try {
+    let room: GameRoom;
+    if (options.roomId) {
+      room = (await colyseus.joinById(options.roomId)) as GameRoom;
+    } else if (options.bot || options.private) {
+      room = (await colyseus.create("schnapsen", {
+        bot: options.bot,
+        private: options.private,
+        venue: options.venue ?? "",
+      })) as GameRoom;
+    } else {
+      room = (await colyseus.joinOrCreate("schnapsen", { venue: options.venue ?? "" })) as GameRoom;
+    }
+    setRoom(room);
+    navigate("#/game");
+  } catch (e) {
+    const message = (e as Error).message;
+    const code = /not found|locked|full/i.test(message) ? "table_gone" : message;
+    toast(errorText(code), "error");
+    if (currentPath() !== "/") navigate("#/");
+  }
+}
+
+/** After a page reload: go back to the table we were sitting at. */
+export async function restoreTable(): Promise<boolean> {
+  const token = sessionStorage.getItem(RECONNECT_KEY);
+  if (!token || !session.user) return false;
+  try {
+    setRoom((await colyseus.reconnect(token)) as GameRoom);
+    return true;
+  } catch {
+    sessionStorage.removeItem(RECONNECT_KEY);
+    return false;
+  }
+}
+
+export async function leaveTable() {
+  const room = current;
+  current = null;
+  sessionStorage.removeItem(RECONNECT_KEY);
+  await room?.leave(true).catch(() => {});
+  document.dispatchEvent(new Event("table"));
+}

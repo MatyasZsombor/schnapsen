@@ -2,22 +2,36 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { defineRoom, defineServer, monitor, playground } from "colyseus";
+import { createApiRouter } from "./api/router.js";
+import { isProduction, uploadsDir } from "./config.js";
 import { SchnapsenRoom } from "./rooms/SchnapsenRoom.js";
-
-const isProduction = process.env.NODE_ENV === "production";
 
 /** The built client, served by this server in production. */
 const clientDist = fileURLToPath(new URL("../../client/dist", import.meta.url));
 
 const server = defineServer({
   rooms: {
-    schnapsen: defineRoom(SchnapsenRoom),
+    // Matchmaking keeps venue tables and online tables apart.
+    schnapsen: defineRoom(SchnapsenRoom).filterBy(["venue"]),
   },
 
   express: (app) => {
+    app.disable("x-powered-by");
+    app.set("trust proxy", "loopback");
+
     app.get("/health", (_req, res) => {
       res.json({ ok: true });
     });
+
+    app.use("/api", createApiRouter());
+
+    app.use(
+      "/uploads",
+      express.static(uploadsDir, {
+        maxAge: "7d",
+        setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),
+      }),
+    );
 
     if (!isProduction) {
       // Dev tools. Do not expose these in production without a password.
@@ -26,7 +40,7 @@ const server = defineServer({
     }
 
     if (existsSync(clientDist)) {
-      app.use(express.static(clientDist));
+      app.use(express.static(clientDist, { index: "index.html" }));
     }
   },
 });

@@ -1,65 +1,147 @@
 import { StateView } from "@colyseus/schema";
-import { Room, type Client, type CloseCode, type Delayed } from "colyseus";
+import { Room, ServerError, type AuthContext, type Client, type Delayed } from "colyseus";
+import { publicUser, userFromToken, type PublicUser } from "../auth.js";
+import { randomSponsor, venueBranding } from "../api/router.js";
+import { findVenueBySlug, recordMatch, type VenueRow } from "../db.js";
+import { chooseBotAction, type BotAction } from "../game/bot.js";
+import { cardId } from "../game/cards.js";
+import { Match, other, type Seat } from "../game/engine.js";
 import {
-  HAND_SIZE,
-  POINTS,
-  WINNING_POINTS,
-  beats,
-  cardId,
-  createDeck,
-  legalFollows,
-  shuffle,
-  type CardData,
-  type Rank,
-  type Suit,
-} from "../game/cards.js";
-import { Card, GameState, PlayedCard, Player } from "./schema/GameState.js";
+  Branding,
+  Card,
+  GameState,
+  HandResult,
+  Marriage,
+  PlayedCard,
+  Player,
+} from "./schema/GameState.js";
 
-/** How long a finished trick stays on the table, in ms. */
-const TRICK_PAUSE = 1200;
+/** Timings in ms. Tests shorten them. */
+export const timing = {
+  /** How long a finished trick stays on the table. */
+  trickPause: 1300,
+  /** Pause before the next hand starts by itself. */
+  nextHand: 10_000,
+  /** Time per move; after that the server plays for the player. */
+  turn: 45_000,
+  /** Bot thinking time. */
+  bot: 900,
+};
 
 /** How long a dropped player keeps their seat, in seconds. */
-const RECONNECT_SECONDS = 60;
+const RECONNECT_SECONDS = 90;
 
-const toData = (card: { suit: string; rank: string }): CardData => ({
-  suit: card.suit as Suit,
-  rank: card.rank as Rank,
-});
-
-export interface JoinOptions {
-  name?: string;
+export interface CreateOptions {
+  /** Venue slug for a table at a Wirtshaus. */
+  venue?: string;
+  /** Play against the computer. */
+  bot?: boolean;
+  /** Not listed; join by link only. */
+  private?: boolean;
 }
 
-export class SchnapsenRoom extends Room<{ state: GameState }> {
+export interface TableMetadata {
+  players: string[];
+  /** Venue slug, or "" for online tables. Matchmaking filters on it. */
+  venue: string;
+  venueName: string;
+  bot: boolean;
+  private: boolean;
+}
+
+type SeatUser = { userId: number | null; sessionId: string };
+
+export class SchnapsenRoom extends Room<{
+  state: GameState;
+  metadata: TableMetadata;
+  auth: PublicUser;
+}> {
   maxClients = 2;
   state = new GameState();
 
-  /** Remaining stock. Server-only, so nobody can peek at it. */
-  private stock: CardData[] = [];
-  private trickTimer?: Delayed;
+  private match?: Match;
+  private seats: [SeatUser | null, SeatUser | null] = [null, null];
+  private venue?: VenueRow;
+  private timer?: Delayed;
+  private turnTimer?: Delayed;
+  private botTimer?: Delayed;
+  private matchRecorded = false;
 
   messages = {
-    /** Play a card from the sender's hand. Every rule is checked here. */
-    play: (client: Client, message: { card: string }) => {
-      this.playCard(client.sessionId, message?.card);
+    play: (client: Client, message: { card?: unknown; announce?: unknown }) => {
+      const seat = this.seatOf(client.sessionId);
+      if (seat === null || this.state.phase !== "playing" || !this.match) return;
+      if (this.match.hand.play(seat, String(message?.card), message?.announce === true)) {
+        this.afterMove();
+      }
+    },
+    exchange: (client: Client) => {
+      const seat = this.seatOf(client.sessionId);
+      if (seat === null || this.state.phase !== "playing" || !this.match) return;
+      if (this.match.hand.exchange(seat)) this.afterMove();
+    },
+    close: (client: Client) => {
+      const seat = this.seatOf(client.sessionId);
+      if (seat === null || this.state.phase !== "playing" || !this.match) return;
+      if (this.match.hand.close(seat)) this.afterMove();
+    },
+    /** Ready for the next hand, or for a rematch after a Bummerl. */
+    ready: (client: Client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+      if (this.state.phase === "handOver" || this.state.phase === "matchOver") {
+        player.ready = true;
+        this.checkReady();
+      }
     },
   };
 
-  onJoin(client: Client, options: JoinOptions = {}) {
-    const name = String(options.name ?? "")
-      .trim()
-      .slice(0, 20);
-    const player = new Player({ name: name || `Player ${this.state.players.size + 1}` });
+  static async onAuth(token: string, _options: unknown, _context: AuthContext) {
+    const user = userFromToken(token);
+    if (!user) throw new ServerError(401, "login_required");
+    return publicUser(user);
+  }
+
+  onCreate(options: CreateOptions = {}) {
+    if (options.venue) {
+      this.venue = findVenueBySlug(String(options.venue));
+      if (!this.venue) throw new ServerError(404, "venue_not_found");
+      this.state.venueSlug = this.venue.slug;
+      this.state.venueName = this.venue.name;
+    }
+
+    // Venue tables show the venue's own art; online tables show a rotating sponsor.
+    const sponsor = this.venue ? (this.venue.sponsor ? this.venue : undefined) : randomSponsor();
+    if (sponsor) this.state.branding = new Branding(venueBranding(sponsor));
+
+    this.state.vsBot = options.bot === true;
+    this.state.isPrivate = options.private === true;
+    if (this.state.vsBot) this.maxClients = 1;
+    if (this.state.isPrivate || this.state.vsBot) void this.setPrivate(true);
+    this.updateMetadata();
+  }
+
+  onJoin(client: Client, _options: CreateOptions, auth?: PublicUser) {
+    const user = auth ?? (client.auth as PublicUser);
+    for (const seat of this.seats) {
+      if (seat && seat.userId === user.id) throw new ServerError(409, "already_seated");
+    }
+
+    const seat: Seat = this.seats[0] === null ? 0 : 1;
+    this.seats[seat] = { userId: user.id, sessionId: client.sessionId };
+    const player = new Player({ name: user.username, seat });
     this.state.players.set(client.sessionId, player);
+    this.grantView(client, player);
 
-    // The player's own hand is tagged .view(): only their view includes it.
-    const view = new StateView();
-    view.add(player);
-    client.view = view;
+    if (this.state.vsBot) {
+      this.seats[1] = { userId: null, sessionId: "bot" };
+      this.state.players.set("bot", new Player({ name: "Computer", seat: 1, isBot: true }));
+    }
 
-    if (this.state.players.size === this.maxClients) {
+    this.updateMetadata();
+    if (this.seats[0] && this.seats[1]) {
       void this.lock();
-      this.deal();
+      this.startMatch(1);
     }
   }
 
@@ -71,120 +153,284 @@ export class SchnapsenRoom extends Room<{ state: GameState }> {
 
   onReconnect(client: Client) {
     const player = this.state.players.get(client.sessionId);
-    if (player) player.connected = true;
-  }
-
-  onLeave(client: Client, _code: CloseCode) {
-    this.state.players.delete(client.sessionId);
-    if (this.state.phase === "playing") {
-      // The opponent wins when someone leaves for good.
-      this.finish([...this.state.players.keys()][0] ?? "");
-    }
-  }
-
-  onDispose() {
-    this.trickTimer?.clear();
-  }
-
-  /** Shuffle, deal five cards each and turn up the trump. */
-  deal(random: () => number = Math.random) {
-    this.stock = shuffle(createDeck(), random);
-    const ids = [...this.state.players.keys()];
-
-    for (const id of ids) {
-      for (let i = 0; i < HAND_SIZE; i++) this.giveCard(id, this.stock.shift()!);
-    }
-
-    // The trump card lies face up under the stock and is drawn last.
-    const trump = this.stock[this.stock.length - 1];
-    this.state.trumpSuit = trump.suit;
-    this.state.trumpCard = new Card(trump);
-    this.state.stockCount = this.stock.length;
-
-    this.state.phase = "playing";
-    this.state.currentTurn = ids[0];
-  }
-
-  playCard(sessionId: string, id: unknown) {
-    const state = this.state;
-    if (state.phase !== "playing" || state.currentTurn !== sessionId) return;
-
-    const player = state.players.get(sessionId);
     if (!player) return;
+    player.connected = true;
+    this.grantView(client, player);
+  }
 
-    const index = player.hand.findIndex((card) => cardId(toData(card)) === id);
-    if (index === -1) return;
+  onLeave(client: Client) {
+    const seat = this.seatOf(client.sessionId);
+    const player = this.state.players.get(client.sessionId);
+    if (seat === null || !player) return;
 
-    const trump = state.trumpSuit as Suit;
-    const card = toData(player.hand[index]);
-
-    if (state.trick.length === 1) {
-      const lead = toData(state.trick[0]);
-      const allowed = legalFollows(player.hand.map(toData), lead, trump, this.stock.length === 0);
-      if (!allowed.some((c) => cardId(c) === id)) return;
-    }
-
-    player.hand.splice(index, 1);
-    player.handCount = player.hand.length;
-    state.trick.push(new PlayedCard({ ...card, by: sessionId }));
-
-    if (state.trick.length === 1) {
-      state.currentTurn = this.opponentOf(sessionId);
+    if (this.state.phase === "waiting") {
+      this.state.players.delete(client.sessionId);
+      this.seats[seat] = null;
+      this.updateMetadata();
       return;
     }
 
-    // Second card: settle the trick, pause so both players can see it.
-    const [first, second] = state.trick.map((c) => ({ ...toData(c), by: c.by }));
-    const winnerId = beats(second, first, trump) ? second.by : first.by;
-    const winner = state.players.get(winnerId)!;
-    winner.points += POINTS[first.rank] + POINTS[second.rank];
-    winner.tricks++;
-    state.currentTurn = "";
-
-    this.trickTimer = this.clock.setTimeout(() => this.endTrick(winnerId), TRICK_PAUSE);
+    player.connected = false;
+    player.left = true;
+    if (this.match && this.match.winner === null) {
+      // Leaving during a Bummerl gives it to the opponent.
+      this.match.forfeit(seat);
+      this.endMatch();
+    }
+    this.clearTimers();
+    this.state.turn = -1;
   }
 
-  private endTrick(winnerId: string) {
-    const state = this.state;
-    state.trick.clear();
+  onDispose() {
+    this.clearTimers();
+  }
 
-    // Winner draws first, then the loser.
-    const loserId = this.opponentOf(winnerId);
-    for (const id of [winnerId, loserId]) {
-      const card = this.stock.shift();
-      if (card) this.giveCard(id, card);
+  // Flow.
+
+  private startMatch(firstDealer: Seat) {
+    this.match = new Match(Math.random, firstDealer);
+    this.matchRecorded = false;
+    this.state.matchWinner = -1;
+    this.state.handNumber = 1;
+    this.state.phase = "playing";
+    this.forEachPlayer((p) => {
+      p.ready = false;
+      p.gamePoints = 0;
+    });
+    this.sync();
+    this.schedule();
+  }
+
+  private afterMove() {
+    this.sync();
+    this.schedule();
+  }
+
+  /** Set the timers for whatever happens next: collect, bot move or turn timeout. */
+  private schedule() {
+    this.timer?.clear();
+    this.turnTimer?.clear();
+    this.botTimer?.clear();
+    const hand = this.match?.hand;
+    if (!hand || this.state.phase !== "playing") return;
+
+    if (hand.result) {
+      // Leave the last cards on the table for a moment before scoring.
+      this.timer = this.clock.setTimeout(() => this.endHand(), timing.trickPause);
+      return;
     }
-    state.stockCount = this.stock.length;
-    if (this.stock.length === 0) state.trumpCard = undefined;
 
-    const winner = state.players.get(winnerId)!;
-    const handsEmpty = [...state.players.values()].every((p) => p.hand.length === 0);
+    if (hand.trickWinner !== null) {
+      this.timer = this.clock.setTimeout(() => {
+        hand.collect();
+        this.sync();
+        this.schedule();
+      }, timing.trickPause);
+      return;
+    }
 
-    // Simplified ending: 66 points wins at once; otherwise the last trick wins.
-    if (winner.points >= WINNING_POINTS || handsEmpty) {
-      this.finish(winnerId);
+    const seat = hand.turn;
+    if (seat === null) return;
+    if (this.seats[seat]?.userId === null) {
+      this.botTimer = this.clock.setTimeout(() => this.autoMove(seat), timing.bot);
     } else {
-      state.currentTurn = winnerId;
+      this.state.turnDeadline = this.clock.currentTime + timing.turn;
+      this.turnTimer = this.clock.setTimeout(() => this.autoMove(seat), timing.turn);
     }
   }
 
-  private finish(winnerId: string) {
-    this.trickTimer?.clear();
-    this.state.phase = "finished";
-    this.state.currentTurn = "";
-    this.state.winner = winnerId;
+  /** The bot's move, or a move made for a player whose time ran out. */
+  private autoMove(seat: Seat) {
+    const hand = this.match?.hand;
+    if (!hand || hand.turn !== seat) return;
+    const action: BotAction | null = chooseBotAction(hand, seat);
+    if (!action) return;
+    const ok =
+      action.type === "exchange"
+        ? hand.exchange(seat)
+        : action.type === "close"
+          ? hand.close(seat)
+          : hand.play(seat, action.card, action.announce);
+    if (ok) this.afterMove();
   }
 
-  private giveCard(sessionId: string, data: CardData) {
-    const player = this.state.players.get(sessionId)!;
-    const card = new Card(data);
-    player.hand.push(card);
-    player.handCount = player.hand.length;
-    // New cards must be added to the owner's view, or they stay hidden.
-    this.clients.getById(sessionId)?.view?.add(card);
+  private endHand() {
+    const match = this.match;
+    if (!match || this.state.phase !== "playing") return;
+    const decided = match.scoreHand();
+    this.sync();
+    if (decided) {
+      this.endMatch();
+      return;
+    }
+    this.state.phase = "handOver";
+    this.state.turn = -1;
+    this.forEachPlayer((p) => (p.ready = p.isBot));
+    this.timer = this.clock.setTimeout(() => this.nextHand(), timing.nextHand);
   }
 
-  private opponentOf(sessionId: string): string {
-    return [...this.state.players.keys()].find((id) => id !== sessionId) ?? "";
+  private nextHand() {
+    if (this.state.phase !== "handOver" || !this.match) return;
+    this.timer?.clear();
+    this.match.nextHand();
+    this.state.handNumber = this.match.handNumber;
+    this.state.phase = "playing";
+    this.forEachPlayer((p) => (p.ready = false));
+    this.sync();
+    this.schedule();
   }
+
+  private endMatch() {
+    const match = this.match!;
+    this.clearTimers();
+    this.sync();
+    this.state.phase = "matchOver";
+    this.state.turn = -1;
+    const winner = match.winner!;
+    this.state.matchWinner = winner;
+    this.forEachPlayer((p) => {
+      p.ready = p.isBot;
+      if (p.seat === other(winner)) p.bummerl++;
+    });
+
+    // Rankings count games between two people only.
+    const w = this.seats[winner];
+    const l = this.seats[other(winner)];
+    if (!this.matchRecorded && w?.userId && l?.userId) {
+      this.matchRecorded = true;
+      recordMatch({
+        venueId: this.venue?.id ?? null,
+        winnerId: w.userId,
+        loserId: l.userId,
+        winnerPoints: match.gamePoints[winner],
+        loserPoints: match.gamePoints[other(winner)],
+      });
+    }
+  }
+
+  private checkReady() {
+    const players = [...this.state.players.values()];
+    if (players.some((p) => p.left)) return;
+    if (!players.every((p) => p.ready)) return;
+    if (this.state.phase === "handOver") this.nextHand();
+    else if (this.state.phase === "matchOver" && this.match) {
+      this.startMatch(other(this.match.hand.dealer));
+    }
+  }
+
+  // State sync.
+
+  /** Copy the engine's state into the synced schema. */
+  private sync() {
+    const match = this.match;
+    if (!match) return;
+    const hand = match.hand;
+    const s = this.state;
+
+    s.turn = hand.turn ?? -1;
+    s.dealer = hand.dealer;
+    s.trumpSuit = hand.trumpSuit;
+    s.stockCount = hand.stock.length;
+    s.closed = hand.closed;
+    s.closedBy = hand.closedBy ?? -1;
+    const trump = hand.trumpCard;
+    if (!trump) s.trumpCard = undefined;
+    else if (!s.trumpCard || s.trumpCard.suit !== trump.suit || s.trumpCard.rank !== trump.rank) {
+      s.trumpCard = new Card(trump);
+    }
+
+    syncPlayed(s.trick, hand.trick);
+    syncPlayed(s.lastTrick, hand.lastTrick);
+    if (s.marriages.length !== hand.marriages.length) {
+      s.marriages.clear();
+      for (const m of hand.marriages) s.marriages.push(new Marriage(m));
+    }
+
+    if (hand.result) {
+      const r = hand.result;
+      if (!s.result) {
+        s.result = new HandResult({
+          winner: r.winner,
+          gamePoints: r.gamePoints,
+          reason: r.reason,
+          points0: r.points[0],
+          points1: r.points[1],
+        });
+      }
+    } else if (s.result) {
+      s.result = undefined;
+    }
+
+    for (const [sessionId, player] of this.state.players) {
+      const seat = player.seat as Seat;
+      player.tricks = hand.tricks[seat];
+      player.points = hand.points[seat];
+      player.pending = hand.pending[seat];
+      player.gamePoints = match.gamePoints[seat];
+
+      const cards = hand.hands[seat];
+      player.handCount = cards.length;
+      const current = player.hand.map((c) => `${c.suit}-${c.rank}`).join();
+      if (current !== cards.map(cardId).join()) {
+        player.hand.clear();
+        const client = this.clients.getById(sessionId);
+        for (const data of cards) {
+          const card = new Card(data);
+          player.hand.push(card);
+          client?.view?.add(card);
+        }
+      }
+    }
+  }
+
+  /** Let a client see their own hand and points. */
+  private grantView(client: Client, player: Player) {
+    const view = new StateView();
+    view.add(player);
+    for (const card of player.hand) view.add(card);
+    client.view = view;
+  }
+
+  private updateMetadata() {
+    void this.setMetadata({
+      players: [...this.state.players.values()].map((p) => p.name),
+      venue: this.state.venueSlug,
+      venueName: this.state.venueName,
+      bot: this.state.vsBot,
+      private: this.state.isPrivate,
+    });
+  }
+
+  private seatOf(sessionId: string): Seat | null {
+    if (this.seats[0]?.sessionId === sessionId) return 0;
+    if (this.seats[1]?.sessionId === sessionId) return 1;
+    return null;
+  }
+
+  private forEachPlayer(fn: (player: Player) => void) {
+    for (const player of this.state.players.values()) fn(player);
+  }
+
+  private clearTimers() {
+    this.timer?.clear();
+    this.turnTimer?.clear();
+    this.botTimer?.clear();
+  }
+}
+
+function syncPlayed(
+  target: GameState["trick"],
+  source: { seat: Seat; card: { suit: string; rank: string } }[],
+) {
+  const same =
+    target.length === source.length &&
+    source.every(
+      (p, i) =>
+        target[i].seat === p.seat &&
+        target[i].suit === p.card.suit &&
+        target[i].rank === p.card.rank,
+    );
+  if (same) return;
+  target.clear();
+  for (const p of source) target.push(new PlayedCard({ ...p.card, seat: p.seat }));
 }

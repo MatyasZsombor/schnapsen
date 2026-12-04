@@ -13,8 +13,7 @@ export const PlayedCard = schema(
   {
     suit: t.string(),
     rank: t.string(),
-    /** sessionId of the player who played it. */
-    by: t.string(),
+    seat: t.int8(),
   },
   "PlayedCard",
 );
@@ -23,39 +22,101 @@ export type PlayedCard = SchemaType<typeof PlayedCard>;
 export const Player = schema(
   {
     name: t.string().default(""),
-    points: t.uint8().default(0),
-    tricks: t.uint8().default(0),
-    handCount: t.uint8().default(0),
+    seat: t.int8().default(0),
+    isBot: t.boolean().default(false),
     connected: t.boolean().default(true),
-    /** Only sent to the player who owns it (see StateView in the room). */
+    /** Left the table for good. */
+    left: t.boolean().default(false),
+    handCount: t.uint8().default(0),
+    tricks: t.uint8().default(0),
+    /** Game points in the current Bummerl (to 7). */
+    gamePoints: t.uint8().default(0),
+    /** Bummerl lost at this table. */
+    bummerl: t.uint8().default(0),
+    /** Ready for the next hand or a rematch. */
+    ready: t.boolean().default(false),
+
+    // Private: only sent to the player who owns them (StateView).
     hand: t.array(Card).view(),
+    points: t.uint8().view().default(0),
+    pending: t.uint8().view().default(0),
   },
   "Player",
 );
 export type Player = SchemaType<typeof Player>;
 
+export const Marriage = schema(
+  {
+    seat: t.int8(),
+    suit: t.string(),
+    points: t.uint8(),
+  },
+  "Marriage",
+);
+export type Marriage = SchemaType<typeof Marriage>;
+
+export const HandResult = schema(
+  {
+    winner: t.int8(),
+    gamePoints: t.uint8(),
+    /** "points", "lastTrick", "closedFailed" or "forfeit". */
+    reason: t.string(),
+    points0: t.uint8(),
+    points1: t.uint8(),
+  },
+  "HandResult",
+);
+export type HandResult = SchemaType<typeof HandResult>;
+
+/** Venue art and ad text for this table; empty strings mean the classic look. */
+export const Branding = schema(
+  {
+    venueName: t.string().default(""),
+    venueSlug: t.string().default(""),
+    cardBack: t.string().default(""),
+    background: t.string().default(""),
+    tagline: t.string().default(""),
+    link: t.string().default(""),
+  },
+  "Branding",
+);
+export type Branding = SchemaType<typeof Branding>;
+
 export const GameState = schema(
   {
     players: t.map(Player),
 
-    /** "waiting" for a second player, "playing", or "finished". */
+    /** "waiting", "playing", "handOver" or "matchOver". */
     phase: t.string().default("waiting"),
 
-    /** sessionId of whoever may play now; empty while nobody may. */
-    currentTurn: t.string().default(""),
+    /** Seat to move, or -1 while nobody may. */
+    turn: t.int8().default(-1),
+    /** Room-clock time when the current player's time runs out. */
+    turnDeadline: t.number().default(0),
+    dealer: t.int8().default(0),
+    handNumber: t.uint16().default(0),
 
     trumpSuit: t.string().default(""),
-
-    /** Face-up card under the stock; drawn last. */
+    /** Face-up trump card under the stock; empty once drawn or closed. */
     trumpCard: t.ref(Card).optional(),
-
     stockCount: t.uint8().default(0),
+    closed: t.boolean().default(false),
+    closedBy: t.int8().default(-1),
 
-    /** Cards on the table in the current trick, in play order. */
     trick: t.array(PlayedCard),
+    lastTrick: t.array(PlayedCard),
+    /** Marriages announced this hand. */
+    marriages: t.array(Marriage),
 
-    /** sessionId of the winner once the phase is "finished". */
-    winner: t.string().default(""),
+    result: t.ref(HandResult).optional(),
+    matchWinner: t.int8().default(-1),
+
+    /** Where the table is: venue page slug, or empty for online tables. */
+    venueSlug: t.string().default(""),
+    venueName: t.string().default(""),
+    branding: t.ref(Branding).optional(),
+    vsBot: t.boolean().default(false),
+    isPrivate: t.boolean().default(false),
   },
   "GameState",
 );

@@ -9,3 +9,5 @@ coverage/
 result
 *.log
 .DS_Store
+data/
+test-data/

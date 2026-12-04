@@ -1,0 +1,12 @@
+services:
+  schnapsen:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "2567:2567"
+    env_file: .env
+    volumes:
+      - schnapsen-data:/data
+
+volumes:
+  schnapsen-data:
