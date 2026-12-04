@@ -7,6 +7,15 @@ und Tischhintergründe als Werbung. Pro-Spieler sehen keine Werbung.
 
 Hauptsprache ist Deutsch; die Oberfläche lässt sich auf Englisch umschalten.
 
+## Video
+
+[![Vorschau: ein Spiel im Wirtshaus-Design](docs/demo-vorschau.jpg)](docs/schnapsen-demo.mp4)
+
+Knapp 4 Minuten: Konto anlegen, Wirtshaus eintragen, Werbepaket mit eigener
+Kartenrückseite und eigenem Hintergrund, ein Spiel zu zweit am Wirtshaus-Tisch,
+20er ansagen, Pro ohne Werbung, Trumpf austauschen, Zudrehen, Regeln und Sprache.
+[Video ansehen](docs/schnapsen-demo.mp4)
+
 ## Funktionen
 
 - **Spiel**: vollständige österreichische Regeln mit 20er/40er, Trumpf austauschen,

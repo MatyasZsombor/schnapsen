@@ -814,7 +814,7 @@ table.ranking tbody tr:nth-child(1) td:first-child {
 .felt {
   position: relative;
   display: grid;
-  grid-template-rows: auto auto 1fr auto auto;
+  grid-template-rows: auto auto 1fr auto auto auto;
   gap: 0.4rem;
   padding: 0.75rem 1rem;
   min-height: 560px;
@@ -1148,20 +1148,18 @@ table.ranking tbody tr:nth-child(1) td:first-child {
 }
 
 .table-banner {
+  /* Its own row between the middle and the hand, so it never covers cards. */
   justify-self: center;
-  align-self: center;
-  position: absolute;
-  top: 66%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.9);
+  min-height: 2.4rem;
   background: rgba(15, 10, 5, 0.85);
   color: var(--cream);
-  padding: 0.6rem 1.4rem;
+  padding: 0.35rem 1.3rem;
   border-radius: 99px;
   font-family: var(--serif);
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   border: 1px solid var(--gold-dark);
   opacity: 0;
+  transform: scale(0.9);
   pointer-events: none;
   transition:
     opacity 0.25s,
@@ -1169,9 +1167,13 @@ table.ranking tbody tr:nth-child(1) td:first-child {
   z-index: 4;
 }
 
+.table-banner:empty {
+  visibility: hidden;
+}
+
 .table-banner.show {
   opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
+  transform: scale(1);
 }
 
 .actions {
