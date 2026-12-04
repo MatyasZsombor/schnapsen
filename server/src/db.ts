@@ -30,6 +30,8 @@ export interface VenueRow {
   background: string | null;
   tagline: string;
   link: string;
+  /** House rules and deck as JSON (see game/rules.ts); empty for the defaults. */
+  settings: string;
 }
 
 const SCHEMA = `
@@ -82,7 +84,18 @@ export function openDatabase(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/** Columns added after the first release. */
+function migrate(db: DatabaseSync) {
+  const columns = (db.prepare("PRAGMA table_info(venues)").all() as { name: string }[]).map(
+    (c) => c.name,
+  );
+  if (!columns.includes("settings")) {
+    db.exec("ALTER TABLE venues ADD COLUMN settings TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 /** The app's database, opened on first use. */

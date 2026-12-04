@@ -18,9 +18,14 @@ Kartenrückseite und eigenem Hintergrund, ein Spiel zu zweit am Wirtshaus-Tisch,
 
 ## Funktionen
 
-- **Spiel**: doppeldeutsche Karten (Herz, Schellen, Eichel, Laub) und vollständige
-  österreichische Regeln mit 20er/40er, Trumpf austauschen,
+- **Spiel**: vollständige österreichische Regeln mit 20er/40er, Trumpf austauschen,
   Zudrehen, Farb- und Stichzwang, Spielpunkten 1 bis 3 und Bummerl bis 7
+- **Regelvarianten**: weich, scharf oder Turnier, oder eigene Regeln aus sieben Schaltern
+  (nach [pagat.com](https://www.pagat.com/marriage/schnaps.html) und der
+  [deutschen Wikipedia](https://de.wikipedia.org/wiki/Schnapsen))
+- **Kartenblätter**: doppeldeutsch, einfachdeutsch oder französisch
+- **Tisch-Einstellungen**: wer einen Tisch eröffnet, wählt Regeln und Blatt; im Wirtshaus
+  gelten die Hausregeln des Wirts; online treffen sich nur Spieler mit gleichen Einstellungen
 - **Tische**: gegen den Computer, Online-Gegner, privater Tisch per Link, Tisch im Wirtshaus;
   45 Sekunden pro Zug, Wiederverbinden nach Abbruch, Revanche
 - **Konten**: Benutzername und Passwort, Siege und Niederlagen, Rangliste

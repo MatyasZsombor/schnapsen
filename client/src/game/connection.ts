@@ -31,6 +31,9 @@ export interface JoinOptions {
   private?: boolean;
   venue?: string;
   roomId?: string;
+  /** Rules for a new table: preset name or switches. Venue tables use the house rules. */
+  rules?: unknown;
+  deck?: string;
 }
 
 /** Sit down at a table and open the game view. */
@@ -57,9 +60,21 @@ export async function joinTable(options: JoinOptions) {
         bot: options.bot,
         private: options.private,
         venue: options.venue ?? "",
+        rules: options.rules,
+        deck: options.deck,
       })) as GameRoom;
     } else {
-      room = (await colyseus.joinOrCreate("schnapsen", { venue: options.venue ?? "" })) as GameRoom;
+      // Matchmaking: at a venue everyone plays the house rules; online only
+      // players with the same rule preset and deck meet.
+      const venue = options.venue ?? "";
+      const preset = typeof options.rules === "string" ? options.rules : "weich";
+      const deck = options.deck ?? "doppeldeutsch";
+      room = (await colyseus.joinOrCreate("schnapsen", {
+        venue,
+        settings: venue ? "haus" : `${preset}|${deck}`,
+        rules: preset,
+        deck,
+      })) as GameRoom;
     }
     setRoom(room);
     navigate("#/game");

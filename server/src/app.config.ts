@@ -11,8 +11,9 @@ const clientDist = fileURLToPath(new URL("../../client/dist", import.meta.url));
 
 const server = defineServer({
   rooms: {
-    // Matchmaking keeps venue tables and online tables apart.
-    schnapsen: defineRoom(SchnapsenRoom).filterBy(["venue"]),
+    // Matchmaking keeps venue tables and online tables apart, and online
+    // players only meet players who chose the same rules and deck.
+    schnapsen: defineRoom(SchnapsenRoom).filterBy(["venue", "settings"]),
   },
 
   express: (app) => {

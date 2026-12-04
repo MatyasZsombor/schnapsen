@@ -1,3 +1,4 @@
+import type { Deck, Rules } from "../../server/src/game/rules";
 import { ColyseusSDK } from "@colyseus/sdk";
 import type server from "../../server/src/app.config";
 
@@ -23,6 +24,8 @@ export interface Venue extends VenueSummary {
   link: string;
   cardBack: string;
   background: string;
+  /** House rules and deck for every table at the venue. */
+  settings: { rules: Rules; preset: string; deck: Deck };
   isOwner: boolean;
 }
 

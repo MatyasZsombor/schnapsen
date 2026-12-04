@@ -1487,3 +1487,130 @@ button.pile.empty {
   margin: 0 0 1rem;
   line-height: 1.55;
 }
+
+/* Table settings: rules and deck */
+
+.table-settings > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.table-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.table-settings > summary h2 {
+  display: inline;
+}
+
+.table-settings > summary::after {
+  content: " ▾";
+  color: var(--muted);
+}
+
+.table-settings[open] > summary::after {
+  content: " ▴";
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.settings-form h3 {
+  margin: 0.6rem 0 0;
+}
+
+.choice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.6rem;
+}
+
+.choice,
+.deck-choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 10px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.choice.selected,
+.deck-choice.selected {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+  background: #fff;
+}
+
+.rule-switches summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.switch-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.25rem 0;
+}
+
+.switch-row input,
+.choice input,
+.deck-choice input {
+  margin-top: 0.25rem;
+  accent-color: var(--green);
+}
+
+.deck-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.6rem;
+}
+
+.deck-choice {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.deck-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deck-choice:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.deck-preview {
+  display: flex;
+  --card-w: 62px;
+}
+
+.deck-preview .card + .card {
+  margin-left: -14px;
+  transform: rotate(6deg);
+}
+
+.house-rules {
+  margin-top: 1rem;
+}
+
+.house-rules > .btn {
+  margin-top: 0.8rem;
+}

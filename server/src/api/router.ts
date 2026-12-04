@@ -22,6 +22,7 @@ import {
   uploadsDir,
 } from "../config.js";
 import { db, findUserById, findVenueBySlug, now, type UserRow, type VenueRow } from "../db.js";
+import { parseDeck, parseRules, parseSettings, presetOf } from "../game/rules.js";
 import { stripeRequest, verifyStripeSignature } from "./stripe.js";
 import type { TableMetadata } from "../rooms/SchnapsenRoom.js";
 
@@ -125,8 +126,15 @@ function venueDetails(venue: VenueRow, viewer?: UserRow) {
     // Owners always see their art (to preview it); guests only while the plan is active.
     cardBack: venue.sponsor === 1 || isOwner ? (venue.card_back ?? "") : "",
     background: venue.sponsor === 1 || isOwner ? (venue.background ?? "") : "",
+    settings: venueSettings(venue),
     isOwner,
   };
+}
+
+/** House rules and deck, as the client shows and edits them. */
+function venueSettings(venue: VenueRow) {
+  const { rules, deck } = parseSettings(venue.settings);
+  return { rules, preset: presetOf(rules), deck };
 }
 
 /** A random venue with an active advertising plan, for ad slots. */
@@ -393,13 +401,23 @@ export function createApiRouter() {
           throw new HttpError(400, "invalid_link");
         }
       }
+      // House rules and deck.
+      let settings = venue.settings;
+      if (body.settings !== undefined) {
+        const input = (body.settings ?? {}) as Record<string, unknown>;
+        const current = parseSettings(venue.settings);
+        settings = JSON.stringify({
+          rules: input.rules === undefined ? current.rules : parseRules(input.rules),
+          deck: input.deck === undefined ? current.deck : parseDeck(input.deck),
+        });
+      }
       const pick = (key: string, max: number) =>
         body[key] === undefined
           ? (venue as unknown as Record<string, string>)[key]
           : text(body[key], max);
       db()
         .prepare(
-          "UPDATE venues SET name = ?, city = ?, address = ?, description = ?, tagline = ?, link = ? WHERE id = ?",
+          "UPDATE venues SET name = ?, city = ?, address = ?, description = ?, tagline = ?, link = ?, settings = ? WHERE id = ?",
         )
         .run(
           name,
@@ -408,6 +426,7 @@ export function createApiRouter() {
           pick("description", 500),
           pick("tagline", 80),
           link,
+          settings,
           venue.id,
         );
       return venueDetails(findVenueBySlug(venue.slug)!, req.user);
@@ -470,6 +489,8 @@ export function createApiRouter() {
             roomId: room.roomId,
             players: meta.players,
             venueName: meta.venueName,
+            preset: meta.preset,
+            deck: meta.deck,
             full: room.clients >= room.maxClients || room.locked,
           };
         });

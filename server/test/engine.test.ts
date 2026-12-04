@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseBotAction } from "../src/game/bot.js";
 import { cardId, type CardData, type Rank, type Suit } from "../src/game/cards.js";
 import { Hand, Match, other, type Seat } from "../src/game/engine.js";
+import { PRESETS, parseRules, parseSettings, presetOf, type Rules } from "../src/game/rules.js";
 
 const S: Record<string, Suit> = { h: "hearts", d: "diamonds", c: "clubs", s: "spades" };
 /** "hA" = Ace of hearts, "s10" = Ten of spades. */
@@ -10,8 +11,15 @@ const cs = (codes: string) => codes.split(" ").map(c);
 const id = (code: string) => cardId(c(code));
 
 /** A hand with known cards. Seat 0 is forehand (leads first). */
-function setup(opts: { p0: string; p1: string; stock: string; trump?: Suit; turn?: Seat }): Hand {
-  const hand = new Hand(1, () => 0.5);
+function setup(opts: {
+  p0: string;
+  p1: string;
+  stock: string;
+  trump?: Suit;
+  turn?: Seat;
+  rules?: Rules;
+}): Hand {
+  const hand = new Hand(1, () => 0.5, opts.rules);
   hand.hands = [cs(opts.p0), cs(opts.p1)];
   hand.stock = opts.stock ? cs(opts.stock) : [];
   hand.trumpSuit = opts.trump ?? hand.stock[hand.stock.length - 1]?.suit ?? "clubs";
@@ -130,9 +138,12 @@ describe("trump exchange and closing", () => {
     expect(hand.trumpCard).toEqual(c("cJ"));
   });
 
-  it("does not allow the exchange when only two stock cards are left", () => {
-    const hand = setup({ p0: "cJ hA", p1: "dA d10", stock: "hJ cA" });
-    expect(hand.canExchange(0)).toBe(false);
+  it("allows the exchange with one card on the trump card only in soft play", () => {
+    const soft = setup({ p0: "cJ hA", p1: "dA d10", stock: "hJ cA" });
+    expect(soft.canExchange(0)).toBe(true);
+    const sharp = setup({ p0: "cJ hA", p1: "dA d10", stock: "hJ cA", rules: PRESETS.scharf });
+    sharp.tricks = [1, 0];
+    expect(sharp.canExchange(0)).toBe(false);
   });
 
   it("closing stops drawing and makes the rules strict", () => {
@@ -207,6 +218,84 @@ describe("trump exchange and closing", () => {
   });
 });
 
+describe("rule variants", () => {
+  const sharp = { rules: PRESETS.scharf };
+
+  it("scharf: no exchange before the first trick", () => {
+    const hand = setup({ p0: "cJ hA", p1: "dA d10", stock: "hJ hQ sK cA", ...sharp });
+    expect(hand.canExchange(0)).toBe(false);
+    hand.tricks = [0, 1];
+    expect(hand.canExchange(0)).toBe(true);
+  });
+
+  it("scharf: no marriage before the player's first trick", () => {
+    const hand = setup({ p0: "hK hQ hA", p1: "dA", stock: "d10 dJ c10 cA", ...sharp });
+    expect(hand.marriageSuits(0)).toEqual([]);
+    expect(hand.play(0, id("hQ"), true)).toBe(false);
+    hand.tricks[0] = 1;
+    expect(hand.marriageSuits(0)).toEqual(["hearts"]);
+  });
+
+  it("scharf: the King must be led after announcing", () => {
+    const hand = setup({ p0: "hK hQ hA", p1: "dA", stock: "d10 dJ c10 cA", ...sharp });
+    hand.tricks[0] = 1;
+    expect(hand.play(0, id("hQ"), true)).toBe(false);
+    expect(hand.play(0, id("hK"), true)).toBe(true);
+    expect(hand.marriages).toHaveLength(1);
+  });
+
+  it("weich: the Ober may be led and the marriage waits for a trick", () => {
+    const hand = setup({ p0: "hK hQ hA", p1: "dA", stock: "d10 dJ c10 cA" });
+    expect(hand.play(0, id("hQ"), true)).toBe(true);
+    expect(hand.pending[0]).toBe(20);
+  });
+
+  it("turnier: after closing, the opponent's points at the end count", () => {
+    const play = (rules: Rules) => {
+      const hand = setup({
+        p0: "hA h10 cA c10 cK",
+        p1: "hJ dA dQ cJ sJ",
+        stock: "dJ d10 sA s10 sK sQ hQ hK cQ dK",
+        trump: "clubs",
+        rules,
+      });
+      hand.points[0] = 20; // from an earlier trick and marriage
+      hand.tricks[0] = 1;
+      hand.close(0); // the opponent has no trick yet
+      trick(hand, "hA", "hJ"); // 33
+      trick(hand, "h10", "cJ"); // the opponent must trump and takes a trick
+      trick(hand, "dA", "cA"); // 55
+      trick(hand, "c10", "dQ"); // 68
+      return hand.result;
+    };
+    expect(play(PRESETS.weich)).toMatchObject({ winner: 0, gamePoints: 3 });
+    expect(play(PRESETS.turnier)).toMatchObject({ winner: 0, gamePoints: 2 });
+  });
+
+  it("counts a 7:0 Bummerl double only with the Schneider-Bummerl rule", () => {
+    for (const [rules, expected] of [
+      [PRESETS.weich, 2],
+      [PRESETS.turnier, 1],
+    ] as const) {
+      const match = new Match(() => 0.5, 1, rules);
+      match.gamePoints = [7, 0];
+      match.winner = 0;
+      expect(match.bummerlForLoser()).toBe(expected);
+    }
+  });
+
+  it("reads presets, switches and stored settings", () => {
+    expect(presetOf(parseRules("scharf"))).toBe("scharf");
+    expect(presetOf(parseRules({ preset: "scharf", lookAtTricks: true }))).toBe("eigene");
+    expect(parseRules({ nonsense: 1 })).toEqual(PRESETS.weich);
+    expect(parseSettings('{"rules":"turnier","deck":"franzoesisch"}')).toEqual({
+      rules: PRESETS.turnier,
+      deck: "franzoesisch",
+    });
+    expect(parseSettings("not json").deck).toBe("doppeldeutsch");
+  });
+});
+
 describe("hand and match scoring", () => {
   it("gives 3 game points when the loser has no trick, 2 under 33, 1 otherwise", () => {
     const h = setup({ p0: "hA", p1: "hJ", stock: "", trump: "clubs" });
@@ -254,37 +343,40 @@ describe("hand and match scoring", () => {
 });
 
 describe("bot", () => {
-  it("plays full games against itself without breaking the rules", () => {
-    let seed = 1;
-    const random = () => {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
-    };
+  it.each(["weich", "scharf", "turnier"] as const)(
+    "plays full games against itself without breaking the rules (%s)",
+    (preset) => {
+      let seed = 1;
+      const random = () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      };
 
-    for (let game = 0; game < 200; game++) {
-      const match = new Match(random);
-      let moves = 0;
-      while (match.winner === null) {
-        const hand = match.hand;
-        while (hand.result === null) {
-          if (hand.turn === null) {
-            hand.collect();
-            continue;
+      for (let game = 0; game < 200; game++) {
+        const match = new Match(random, 1, PRESETS[preset]);
+        let moves = 0;
+        while (match.winner === null) {
+          const hand = match.hand;
+          while (hand.result === null) {
+            if (hand.turn === null) {
+              hand.collect();
+              continue;
+            }
+            const seat = hand.turn;
+            const action = chooseBotAction(hand, seat)!;
+            const ok =
+              action.type === "exchange"
+                ? hand.exchange(seat)
+                : action.type === "close"
+                  ? hand.close(seat)
+                  : hand.play(seat, action.card, action.announce);
+            expect(ok).toBe(true);
+            expect(++moves).toBeLessThan(10_000);
           }
-          const seat = hand.turn;
-          const action = chooseBotAction(hand, seat)!;
-          const ok =
-            action.type === "exchange"
-              ? hand.exchange(seat)
-              : action.type === "close"
-                ? hand.close(seat)
-                : hand.play(seat, action.card, action.announce);
-          expect(ok).toBe(true);
-          expect(++moves).toBeLessThan(10_000);
+          if (!match.scoreHand()) match.nextHand();
         }
-        if (!match.scoreHand()) match.nextHand();
+        expect(Math.max(...match.gamePoints)).toBeGreaterThanOrEqual(7);
       }
-      expect(Math.max(...match.gamePoints)).toBeGreaterThanOrEqual(7);
-    }
-  });
+    },
+  );
 });

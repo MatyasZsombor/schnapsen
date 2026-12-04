@@ -17,6 +17,7 @@ import {
   type CardData,
   type Suit,
 } from "./cards.js";
+import { PRESETS, type Rules } from "./rules.js";
 
 export type Seat = 0 | 1;
 export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
@@ -46,6 +47,7 @@ export interface PlayedCard {
 
 export class Hand {
   readonly dealer: Seat;
+  readonly rules: Rules;
   trumpSuit: Suit;
   /** Remaining stock. The last card is the face-up trump card. */
   stock: CardData[];
@@ -71,8 +73,9 @@ export class Hand {
   trickWinner: Seat | null = null;
   result: HandResult | null = null;
 
-  constructor(dealer: Seat, random: () => number = Math.random) {
+  constructor(dealer: Seat, random: () => number = Math.random, rules: Rules = PRESETS.weich) {
     this.dealer = dealer;
+    this.rules = rules;
     const forehand = other(dealer);
     const deck = shuffle(createDeck(), random);
     const hands: [CardData[], CardData[]] = [[], []];
@@ -102,12 +105,18 @@ export class Hand {
     return this.result === null && this.turn === seat && this.trick.length === 0;
   }
 
-  /** Swap the trump jack from the hand for the face-up trump card. */
+  /**
+   * Swap the trump Unter from the hand for the face-up trump card.
+   * Scharf: not with only one card left on the trump card, and not before the first trick.
+   */
   canExchange(seat: Seat): boolean {
+    const minStock = this.rules.exchangeLastCard ? 2 : 3;
+    const firstLead = this.tricks[0] + this.tricks[1] === 0;
     return (
       this.isLeading(seat) &&
       !this.closed &&
-      this.stock.length > 2 &&
+      this.stock.length >= minStock &&
+      (this.rules.exchangeFirstLead || !firstLead) &&
       this.hands[seat].some((c) => c.suit === this.trumpSuit && c.rank === "J")
     );
   }
@@ -137,9 +146,11 @@ export class Hand {
     return true;
   }
 
-  /** Suits in which the player could announce a marriage (King and Queen) right now. */
+  /** Suits in which the player could announce a marriage (King and Ober) right now. */
   marriageSuits(seat: Seat): Suit[] {
     if (!this.isLeading(seat)) return [];
+    // Scharf: only after the player has won a trick.
+    if (!this.rules.marriageBeforeTrick && this.tricks[seat] === 0) return [];
     const hand = this.hands[seat];
     const has = (suit: Suit, rank: string) => hand.some((c) => c.suit === suit && c.rank === rank);
     const suits = [...new Set(hand.map((c) => c.suit))];
@@ -166,6 +177,8 @@ export class Hand {
     if (this.trick.length === 0) {
       if (announce) {
         if (!(card.rank === "K" || card.rank === "Q")) return false;
+        // Scharf: the King must be led.
+        if (!this.rules.marriageEitherCard && card.rank !== "K") return false;
         if (!this.marriageSuits(seat).includes(card.suit)) return false;
         const marriage: Marriage = {
           seat,
@@ -252,8 +265,12 @@ export class Hand {
 
     if (this.closedBy !== null && this.closedAt) {
       if (winner === this.closedBy) {
-        // The closer made it: count the opponent's state at the time of closing.
-        gamePoints = this.closedAt.tricks === 0 ? 3 : this.closedAt.points < 33 ? 2 : 1;
+        // The closer made it: count the opponent's state at the time of closing,
+        // or (tournament rule) at the end of the hand.
+        const opp = this.rules.closingCountsAtClose
+          ? this.closedAt
+          : { points: this.points[loser], tricks: this.tricks[loser] };
+        gamePoints = opp.tricks === 0 ? 3 : opp.points < 33 ? 2 : 1;
       } else {
         // The closer failed: the opponent scores 2, or 3 without a trick at closing.
         gamePoints = this.closedAt.tricks === 0 ? 3 : 2;
@@ -278,15 +295,28 @@ export class Hand {
 
 /** A Bummerl: hands until one player has 7 game points. */
 export class Match {
+  readonly rules: Rules;
   gamePoints: [number, number] = [0, 0];
   hand: Hand;
   handNumber = 1;
   winner: Seat | null = null;
   private readonly random: () => number;
 
-  constructor(random: () => number = Math.random, firstDealer: Seat = 1) {
+  constructor(
+    random: () => number = Math.random,
+    firstDealer: Seat = 1,
+    rules: Rules = PRESETS.weich,
+  ) {
     this.random = random;
-    this.hand = new Hand(firstDealer, random);
+    this.rules = rules;
+    this.hand = new Hand(firstDealer, random, rules);
+  }
+
+  /** Bummerl the loser gets: two for 0:7 when the Schneider-Bummerl rule is on. */
+  bummerlForLoser(): number {
+    if (this.winner === null) return 0;
+    const loserPoints = this.gamePoints[other(this.winner)];
+    return this.rules.schneiderBummerl && loserPoints === 0 ? 2 : 1;
   }
 
   /** Add the finished hand's game points. Returns true once the match is decided. */
@@ -300,7 +330,7 @@ export class Match {
 
   /** Deal the next hand; the deal alternates. */
   nextHand() {
-    this.hand = new Hand(other(this.hand.dealer), this.random);
+    this.hand = new Hand(other(this.hand.dealer), this.random, this.rules);
     this.handNumber++;
   }
 

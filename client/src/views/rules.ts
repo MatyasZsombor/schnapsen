@@ -34,7 +34,7 @@ const RULES = {
       ],
       [
         "Trumpf austauschen",
-        "Mit dem Trumpf-Unter kannst du beim Ausspielen die aufgedeckte Trumpfkarte unter dem Talon austauschen, solange noch mehr als zwei Karten im Talon liegen.",
+        "Mit dem Trumpf-Unter kannst du beim Ausspielen die aufgedeckte Trumpfkarte unter dem Talon austauschen, solange der Talon offen ist, auch wenn nur noch eine Karte darauf liegt.",
       ],
       [
         "Zudrehen",
@@ -46,7 +46,15 @@ const RULES = {
       ],
       [
         "Bummerl",
-        "Wer zuerst 7 Punkte hat, gewinnt das Bummerl. Der Verlierer bekommt ein Bummerl angeschrieben.",
+        "Wer zuerst 7 Punkte hat, gewinnt das Bummerl. Der Verlierer bekommt ein Bummerl angeschrieben, bei 0:7 zwei (Schneider-Bummerl).",
+      ],
+      [
+        "Regelvarianten",
+        "Schnapsen wird je nach Region verschieden gespielt. Wer einen Tisch eröffnet, wählt die Regeln; im Wirtshaus gelten die Hausregeln. Oben steht die weiche Variante. Beim scharfen Schnapsen liegen alle Stiche verdeckt und dürfen nicht angesehen werden, Austauschen geht nicht vor dem ersten Stich und nicht mehr mit nur einer Karte auf dem Trumpf, angesagt wird erst nach dem ersten eigenen Stich und dann muss der König ausgespielt werden. Beim Turnierschnapsen zählt nach dem Zudrehen der Stand des Gegners am Ende des Spiels, und 0:7 zählt nur als ein Bummerl. Die einzelnen Regeln lassen sich auch frei mischen (nicht beim Online-Spiel).",
+      ],
+      [
+        "Karten",
+        "Gespielt wird mit doppeldeutschen Karten (Herz, Schellen, Eichel, Laub; König, Ober, Unter), mit einfachdeutschen Karten (dieselben Farben, aber ganze Figuren statt gespiegelter) oder mit französischen Karten (Herz, Karo, Kreuz, Pik; König, Dame, Bube). Die Regeln sind bei allen gleich; Ober und Dame sowie Unter und Bube entsprechen einander.",
       ],
       [
         "Zeit",
@@ -85,7 +93,7 @@ const RULES = {
       ],
       [
         "Exchanging the trump",
-        "When leading, you can swap the trump Unter for the face-up trump card while more than two cards remain in the stock.",
+        "When leading, you can swap the trump Unter for the face-up trump card while the stock is open, even when only one card lies on it.",
       ],
       [
         "Closing",
@@ -97,7 +105,15 @@ const RULES = {
       ],
       [
         "Bummerl",
-        "The first to 7 points wins the Bummerl; the loser gets a Bummerl marked against them.",
+        "The first to 7 points wins the Bummerl; the loser gets a Bummerl marked against them, two when losing 0:7 (Schneider-Bummerl).",
+      ],
+      [
+        "Rule variants",
+        "Schnapsen is played differently from region to region. Whoever opens a table chooses the rules; at a pub the house rules apply. The rules above are soft Schnapsen. In sharp Schnapsen all tricks lie face down and may not be looked at, the exchange is not allowed before the first trick or with only one card on the trump card, and you may only announce after your first trick, leading the King. In tournament Schnapsen the opponent's points at the end of the hand count after closing, and 0:7 counts as one Bummerl only. The single rules can also be mixed freely (not for online play).",
+      ],
+      [
+        "Cards",
+        "You can play with double-German cards (hearts, bells, acorns, leaves; King, Ober, Unter), single-German cards (the same suits with full figures instead of mirrored ones) or French cards (hearts, diamonds, clubs, spades; King, Queen, Jack). The rules are the same for all; Ober and Queen, Unter and Jack correspond.",
       ],
       [
         "Time",

@@ -7,6 +7,14 @@ import { chooseBotAction, type BotAction } from "../game/bot.js";
 import { cardId, type CardData } from "../game/cards.js";
 import { Match, other, type Seat } from "../game/engine.js";
 import {
+  DEFAULT_PRESET,
+  parseDeck,
+  parseRules,
+  parseSettings,
+  presetOf,
+  type Rules,
+} from "../game/rules.js";
+import {
   Branding,
   Card,
   GameState,
@@ -14,6 +22,7 @@ import {
   Marriage,
   PlayedCard,
   Player,
+  TableRules,
 } from "./schema/GameState.js";
 
 /** Timings in ms. Tests shorten them. */
@@ -38,6 +47,15 @@ export interface CreateOptions {
   bot?: boolean;
   /** Not listed; join by link only. */
   private?: boolean;
+  /**
+   * Rule variant: a preset name ("weich", "scharf", "turnier") or, for private
+   * and computer tables, an object of switches. Venue tables use the house rules.
+   */
+  rules?: unknown;
+  /** "doppeldeutsch" or "franzoesisch". Venue tables use the venue's deck. */
+  deck?: string;
+  /** Matchmaking key, see TableMetadata.settings. */
+  settings?: string;
 }
 
 export interface TableMetadata {
@@ -47,6 +65,14 @@ export interface TableMetadata {
   venueName: string;
   bot: boolean;
   private: boolean;
+  /**
+   * Matchmaking key for the settings: "haus" at venues, otherwise
+   * "<preset>|<deck>". Online players only meet players who chose the same.
+   */
+  settings: string;
+  /** Rule preset name, or "eigene". */
+  preset: string;
+  deck: string;
 }
 
 type SeatUser = { userId: number | null; sessionId: string };
@@ -66,6 +92,7 @@ export class SchnapsenRoom extends Room<{
   private turnTimer?: Delayed;
   private botTimer?: Delayed;
   private matchRecorded = false;
+  private rules: Rules = parseRules(DEFAULT_PRESET);
 
   messages = {
     play: (client: Client, message: { card?: unknown; announce?: unknown }) => {
@@ -116,6 +143,20 @@ export class SchnapsenRoom extends Room<{
 
     this.state.vsBot = options.bot === true;
     this.state.isPrivate = options.private === true;
+
+    // Rules and deck: house settings at a venue, otherwise the creator's choice.
+    // Online tables (matched with strangers) only offer the presets.
+    if (this.venue) {
+      const house = parseSettings(this.venue.settings);
+      this.rules = house.rules;
+      this.state.deck = house.deck;
+    } else {
+      const rules = parseRules(options.rules);
+      const custom = this.state.isPrivate || this.state.vsBot;
+      this.rules = custom || presetOf(rules) !== "eigene" ? rules : parseRules(DEFAULT_PRESET);
+      this.state.deck = parseDeck(options.deck);
+    }
+    this.state.rules = new TableRules({ ...this.rules, preset: presetOf(this.rules) });
     if (this.state.vsBot) this.maxClients = 1;
     if (this.state.isPrivate || this.state.vsBot) void this.setPrivate(true);
     this.updateMetadata();
@@ -188,7 +229,7 @@ export class SchnapsenRoom extends Room<{
   // Flow.
 
   private startMatch(firstDealer: Seat) {
-    this.match = new Match(Math.random, firstDealer);
+    this.match = new Match(Math.random, firstDealer, this.rules);
     this.matchRecorded = false;
     this.state.matchWinner = -1;
     this.state.handNumber = 1;
@@ -290,7 +331,7 @@ export class SchnapsenRoom extends Room<{
     this.state.matchWinner = winner;
     this.forEachPlayer((p) => {
       p.ready = p.isBot;
-      if (p.seat === other(winner)) p.bummerl++;
+      if (p.seat === other(winner)) p.bummerl += match.bummerlForLoser();
     });
 
     // Rankings count games between two people only.
@@ -372,8 +413,10 @@ export class SchnapsenRoom extends Room<{
       const cards = hand.hands[seat];
       player.handCount = cards.length;
       syncCards(player.hand, cards, client);
-      syncCards(player.won, hand.won[seat], client);
-      syncCards(player.firstTrick, hand.won[seat].slice(0, 2));
+      // Scharf: taken tricks are face down and may not be looked at.
+      const open = this.rules.lookAtTricks;
+      syncCards(player.won, open ? hand.won[seat] : [], client);
+      syncCards(player.firstTrick, open ? hand.won[seat].slice(0, 2) : []);
     }
   }
 
@@ -393,6 +436,9 @@ export class SchnapsenRoom extends Room<{
       venueName: this.state.venueName,
       bot: this.state.vsBot,
       private: this.state.isPrivate,
+      settings: this.venue ? "haus" : `${presetOf(this.rules)}|${this.state.deck}`,
+      preset: presetOf(this.rules),
+      deck: this.state.deck,
     });
   }
 

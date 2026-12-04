@@ -91,6 +91,18 @@ describe("venues", () => {
     });
     expect(edit.body).toMatchObject({ tagline: "Bestes Schnitzel", link: "https://example.at" });
 
+    expect(edit.body.settings).toMatchObject({ preset: "weich", deck: "doppeldeutsch" });
+    const rules = await call(`/venues/${created.body.slug}`, {
+      method: "PATCH",
+      token: owner,
+      body: { settings: { rules: { preset: "scharf", lookAtTricks: true }, deck: "franzoesisch" } },
+    });
+    expect(rules.body.settings).toMatchObject({ preset: "eigene", deck: "franzoesisch" });
+    expect(rules.body.settings.rules).toMatchObject({
+      lookAtTricks: true,
+      marriageEitherCard: false,
+    });
+
     const forbidden = await call(`/venues/${created.body.slug}`, {
       method: "PATCH",
       token: guest,

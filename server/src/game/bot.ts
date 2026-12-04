@@ -30,8 +30,10 @@ export function chooseBotAction(hand: Hand, seat: Seat): BotAction | null {
       .marriageSuits(seat)
       .sort((a, b) => Number(b === trump) - Number(a === trump));
     if (suits.length > 0) {
-      const queen = cards.find((c) => c.suit === suits[0] && c.rank === "Q")!;
-      return { type: "play", card: cardId(queen), announce: true };
+      // Lead the Ober and keep the King, unless the rules demand the King.
+      const rank = hand.rules.marriageEitherCard ? "Q" : "K";
+      const card = cards.find((c) => c.suit === suits[0] && c.rank === rank)!;
+      return { type: "play", card: cardId(card), announce: true };
     }
 
     // Close when the points are close to 66 and the trumps are strong.

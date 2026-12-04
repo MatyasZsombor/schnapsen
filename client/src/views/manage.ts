@@ -5,6 +5,7 @@ import { formValues, h, mount, toast } from "../dom";
 import { errorText, t } from "../i18n";
 import { query } from "../router";
 import { loading, pageTitle } from "./common";
+import { settingsForm, type Settings } from "./settings";
 
 export async function manageView(root: HTMLElement, slug: string) {
   mount(root, loading());
@@ -263,12 +264,44 @@ export async function manageView(root: HTMLElement, slug: string) {
     h("button", { class: "btn", on: { click: () => window.print() } }, t("print")),
   );
 
+  // House rules and deck.
+  let house: Settings = { rules: venue.settings.rules, deck: venue.settings.deck };
+  const houseSave = h(
+    "button",
+    {
+      class: "btn primary",
+      on: {
+        click: async () => {
+          try {
+            venue = await api<Venue>(`/venues/${venue.slug}`, {
+              method: "PATCH",
+              body: { settings: house },
+            });
+            toast(t("saved"));
+          } catch (e) {
+            fail(e);
+          }
+        },
+      },
+    },
+    t("save"),
+  );
+  const housePanel = h(
+    "section",
+    { class: "card-panel house-rules" },
+    h("h2", null, t("houseRules")),
+    h("p", { class: "muted" }, t("houseRulesText")),
+    settingsForm(house, (next) => (house = next)),
+    houseSave,
+  );
+
   mount(
     root,
     pageTitle(t("manageTitle"), venue.name),
     h("p", null, h("a", { href: `#/v/${venue.slug}` }, `← ${venue.name}`)),
     ads,
     h("div", { class: "grid two" }, details, qrPanel),
+    housePanel,
     printSheet,
   );
 }

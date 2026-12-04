@@ -155,6 +155,63 @@ describe("SchnapsenRoom", () => {
     expect(room.state.venueName).toBe("Beisl");
   });
 
+  it("uses the venue's house rules and deck", async () => {
+    const owner = await createUser();
+    db()
+      .prepare(
+        "INSERT INTO venues (owner_id, slug, name, created_at, settings) VALUES (?, 'scharfes-eck', 'Scharfes Eck', 0, ?)",
+      )
+      .run(owner.id, JSON.stringify({ rules: "scharf", deck: "franzoesisch" }));
+    const guest = await createUser();
+    colyseus.sdk.auth.token = guest.token;
+    // The guest's own choice does not matter at a venue.
+    const client = await colyseus.sdk.joinOrCreate("schnapsen", {
+      venue: "scharfes-eck",
+      settings: "haus",
+      rules: "weich",
+      deck: "doppeldeutsch",
+    });
+    const room = colyseus.getRoomById(client.roomId) as unknown as SchnapsenRoom;
+    expect(room.state.rules.preset).toBe("scharf");
+    expect(room.state.deck).toBe("franzoesisch");
+  });
+
+  it("matches online players only with the same rules and deck", async () => {
+    const [a, b, c] = [await createUser(), await createUser(), await createUser()];
+    const join = async (token: string, rules: string, deck: string) => {
+      colyseus.sdk.auth.token = token;
+      return colyseus.sdk.joinOrCreate("schnapsen", {
+        venue: "",
+        settings: `${rules}|${deck}`,
+        rules,
+        deck,
+      });
+    };
+    const soft = await join(a.token, "weich", "doppeldeutsch");
+    const sharp = await join(b.token, "scharf", "doppeldeutsch");
+    expect(sharp.roomId).not.toBe(soft.roomId);
+    const soft2 = await join(c.token, "weich", "doppeldeutsch");
+    expect(soft2.roomId).toBe(soft.roomId);
+  });
+
+  it("keeps taken tricks face down in scharf play", async () => {
+    const alice = await createUser();
+    colyseus.sdk.auth.token = alice.token;
+    const client = await colyseus.sdk.create("schnapsen", { bot: true, rules: "scharf" });
+    const room = colyseus.getRoomById(client.roomId) as unknown as SchnapsenRoom;
+    const match = matchOf(room);
+    client.send("play", { card: match.hand.legalCards(0)[0] });
+    await vi.waitFor(() => expect(match.hand.tricks[0] + match.hand.tricks[1]).toBeGreaterThan(0), {
+      timeout: 10_000,
+      interval: 20,
+    });
+    for (const player of room.state.players.values()) {
+      expect(player.won).toHaveLength(0);
+      expect(player.firstTrick).toHaveLength(0);
+    }
+    expect(room.state.rules.lookAtTricks).toBe(false);
+  });
+
   it("gives the Bummerl to the opponent when a player leaves", async () => {
     const { room, a } = await table();
     await a.leave(true);

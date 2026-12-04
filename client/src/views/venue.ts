@@ -4,6 +4,7 @@ import { h, mount } from "../dom";
 import { errorText, t } from "../i18n";
 import { joinTable } from "../game/connection";
 import { loading, showAds } from "./common";
+import { settingsSummary } from "./settings";
 import { rankingTable, type RankRow } from "./ranking";
 
 interface Table {
@@ -54,6 +55,12 @@ export async function venueView(root: HTMLElement, slug: string) {
         { class: "card-panel" },
         h("h2", null, t("playHere")),
         h("p", null, t("playHereText")),
+        h(
+          "p",
+          { class: "house-summary" },
+          h("strong", null, `${t("houseRules")}: `),
+          settingsSummary(venue.settings.preset, venue.settings.deck),
+        ),
         h(
           "div",
           { class: "row" },

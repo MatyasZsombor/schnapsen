@@ -8,7 +8,7 @@ import {
 import type { GameState } from "../../../server/src/rooms/schema/GameState";
 import { cardBack, cardFace, cssImage, suitIcon } from "../cards";
 import { h, mount, toast } from "../dom";
-import { rankName, suitName, t } from "../i18n";
+import { deck, rankName, setDeck, suitName, t } from "../i18n";
 import { navigate } from "../router";
 import { showAds, sponsorBanner } from "../views/common";
 import { current, joinTable, leaveTable, type GameRoom } from "./connection";
@@ -171,6 +171,17 @@ export function gameView(root: HTMLElement) {
     const mySeat = me.seat;
     const ads = showAds() && !!state.branding;
     const backImage = ads ? (state.branding?.cardBack ?? "") : "";
+    const rules = state.rules;
+
+    // The table's deck: redraw every card when it changes.
+    if (state.deck && state.deck !== deck) {
+      setDeck(state.deck);
+      for (const key of ["oppHand", "myHand", "trick", "stock"] as const) rendered[key] = "";
+      mount(trick);
+      rendered.trickCount = 0;
+      delete myPile.dataset.key;
+      delete oppPile.dataset.key;
+    }
     const oppLabel = opp?.name ?? "…";
 
     // Title and branding.
@@ -179,6 +190,8 @@ export function gameView(root: HTMLElement) {
       state.vsBot ? t("vsComputer") : "",
       state.venueName ? t("atVenue", { name: state.venueName }) : "",
       state.handNumber ? `· ${t("handNo", { n: state.handNumber })}` : "",
+      rules ? `· ${t(`preset_${rules.preset}` as "preset_weich")}` : "",
+      state.deck ? `· ${t(`deck_${state.deck}` as "deck_doppeldeutsch")}` : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -251,7 +264,8 @@ export function gameView(root: HTMLElement) {
           ` ${m.points} · ${m.seat === mySeat ? me.name : oppLabel}`,
         ),
       ),
-      state.lastTrick.length === 2
+      // Scharf: taken tricks, the last one included, stay face down.
+      state.lastTrick.length === 2 && rules?.lookAtTricks !== false
         ? h(
             "details",
             { class: "last-trick" },
@@ -299,7 +313,8 @@ export function gameView(root: HTMLElement) {
         );
       }
     }
-    const marriageSuits = leading
+    const marriageAllowed = leading && (rules?.marriageBeforeTrick !== false || me.tricks > 0);
+    const marriageSuits = marriageAllowed
       ? new Set(
           hand
             .filter((c) => c.rank === "K" && hand.some((q) => q.suit === c.suit && q.rank === "Q"))
@@ -321,7 +336,9 @@ export function gameView(root: HTMLElement) {
           el.disabled = !playable;
           el.classList.toggle("playable", playable);
           if (previous.size > 0 && !previous.has(cid)) el.classList.add("drawn");
-          const canMarry = marriageSuits.has(card.suit) && (card.rank === "K" || card.rank === "Q");
+          // Scharf: only the King may be led with an announcement.
+          const announceRanks = rules?.marriageEitherCard === false ? ["K"] : ["K", "Q"];
+          const canMarry = marriageSuits.has(card.suit) && announceRanks.includes(card.rank);
           if (canMarry) el.classList.add("marriage");
           el.setAttribute("aria-label", `${rankName(card.rank)} ${suitName(card.suit)}`);
           el.addEventListener("click", () => {
@@ -345,7 +362,14 @@ export function gameView(root: HTMLElement) {
 
     // Actions.
     const hasTrumpJack = hand.some((c) => c.suit === state.trumpSuit && c.rank === "J");
-    const canExchange = leading && !state.closed && state.stockCount > 2 && hasTrumpJack;
+    const minStock = rules?.exchangeLastCard === false ? 3 : 2;
+    const firstLead = me.tricks + (opp?.tricks ?? 0) === 0;
+    const canExchange =
+      leading &&
+      !state.closed &&
+      state.stockCount >= minStock &&
+      (rules?.exchangeFirstLead !== false || !firstLead) &&
+      hasTrumpJack;
     // Not once only one card lies on the trump card.
     const canClose = leading && !state.closed && state.stockCount > 2;
     mount(
@@ -398,18 +422,22 @@ export function gameView(root: HTMLElement) {
   function renderPile(el: HTMLElement, player: PlayerState | undefined, backImage: string) {
     const tricks = player?.tricks ?? 0;
     const first = [...(player?.firstTrick ?? [])];
-    const key = `${tricks}|${first.map(id).join()}|${backImage}`;
+    const open = room.state.rules?.lookAtTricks !== false;
+    const key = `${tricks}|${first.map(id).join()}|${backImage}|${open}`;
     if (el.dataset.key === key) return;
     el.dataset.key = key;
-    el.classList.toggle("empty", tricks === 0);
+    // Scharf: every trick lies face down and cannot be opened.
+    el.classList.toggle("empty", tricks === 0 || !open);
+    if (el instanceof HTMLButtonElement) el.disabled = !open;
+    const faceDown = first.length ? tricks - 1 : tricks;
     mount(
       el,
       first.length ? h("div", { class: "first-trick" }, ...first.map((c) => cardFace(c))) : null,
-      tricks > 1
+      faceDown > 0
         ? h(
             "div",
             { class: "trick-backs" },
-            ...Array.from({ length: Math.min(tricks - 1, 4) }, () => cardBack(backImage)),
+            ...Array.from({ length: Math.min(faceDown, 4) }, () => cardBack(backImage)),
           )
         : null,
     );
@@ -800,6 +828,7 @@ export function gameView(root: HTMLElement) {
     window.clearTimeout(bannerTimer);
     document.body.classList.remove("in-game");
     tricksDialog.hidden = true;
+    setDeck("doppeldeutsch");
   };
 }
 

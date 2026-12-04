@@ -1,3 +1,6 @@
+import type { Deck } from "../../server/src/game/rules";
+
+export type { Deck };
 export type Lang = "de" | "en";
 
 const de = {
@@ -69,6 +72,38 @@ const de = {
   manageTitle: "Wirtshaus verwalten",
   details: "Angaben",
   save: "Speichern",
+  tableSettings: "Tisch-Einstellungen",
+  tableSettingsText:
+    "Gilt für Tische, die du eröffnest. Online triffst du nur Spieler mit denselben Einstellungen.",
+  rulesTitle: "Regeln",
+  deckTitle: "Karten",
+  rulesDetails: "Regeln im Einzelnen",
+  rulesSource: "Die Varianten folgen pagat.com und der deutschen Wikipedia.",
+  preset_weich: "Weich",
+  preset_scharf: "Scharf",
+  preset_turnier: "Turnier",
+  preset_eigene: "Eigene Regeln",
+  presetText_weich:
+    "Die übliche Wirtshaus-Variante: Stiche ansehen, Ansagen und Austauschen jederzeit.",
+  presetText_scharf:
+    "Strenger: Stiche liegen verdeckt, Ansagen erst nach dem ersten Stich und nur mit dem König.",
+  presetText_turnier: "Scharf, dazu Turnier-Wertung beim Zudrehen und kein doppeltes Bummerl.",
+  presetText_eigene: "Eine eigene Mischung der einzelnen Regeln.",
+  deck_doppeldeutsch: "Doppeldeutsche Karten",
+  deck_einfachdeutsch: "Einfachdeutsche Karten",
+  deck_franzoesisch: "Französische Karten",
+  rule_lookAtTricks: "Eigene Stiche ansehen; der erste Stich liegt offen",
+  rule_exchangeLastCard: "Austauschen, auch wenn nur noch eine Karte auf dem Trumpf liegt",
+  rule_exchangeFirstLead: "Austauschen schon vor dem ersten Stich",
+  rule_marriageBeforeTrick: "Ansagen schon vor dem ersten eigenen Stich",
+  rule_marriageEitherCard: "Nach dem Ansagen König oder Ober/Dame ausspielen (sonst nur den König)",
+  rule_closingCountsAtClose:
+    "Nach dem Zudrehen zählt der Stand des Gegners beim Zudrehen (sonst am Ende)",
+  rule_schneiderBummerl: "Schneider-Bummerl: Wer 0:7 verliert, bekommt zwei Bummerl",
+  onlineNeedsPreset: "Online geht nur mit Weich, Scharf oder Turnier.",
+  houseRules: "Hausregeln",
+  houseRulesText: "Gelten für alle Tische in deinem Wirtshaus.",
+  playedWith: "Gespielt wird: {rules}, {deck}.",
   saved: "Gespeichert",
   adsTitle: "Werbepaket",
   adsText:
@@ -263,6 +298,38 @@ const en: Dict = {
   manageTitle: "Manage pub",
   details: "Details",
   save: "Save",
+  tableSettings: "Table settings",
+  tableSettingsText:
+    "Apply to tables you open. Online you only meet players with the same settings.",
+  rulesTitle: "Rules",
+  deckTitle: "Cards",
+  rulesDetails: "Rules in detail",
+  rulesSource: "The variants follow pagat.com and the German Wikipedia.",
+  preset_weich: "Soft",
+  preset_scharf: "Sharp",
+  preset_turnier: "Tournament",
+  preset_eigene: "Custom rules",
+  presetText_weich:
+    "The usual pub variant: look at your tricks, announce and exchange at any time.",
+  presetText_scharf:
+    "Stricter: tricks lie face down, announcing only after your first trick and only with the King.",
+  presetText_turnier: "Sharp, plus tournament scoring after closing and no double Bummerl.",
+  presetText_eigene: "Your own mix of the single rules.",
+  deck_doppeldeutsch: "Double-German cards",
+  deck_einfachdeutsch: "Single-German cards",
+  deck_franzoesisch: "French cards",
+  rule_lookAtTricks: "Look at your own tricks; the first trick lies face up",
+  rule_exchangeLastCard: "Exchange even when only one card lies on the trump card",
+  rule_exchangeFirstLead: "Exchange before the first trick",
+  rule_marriageBeforeTrick: "Announce before your first trick",
+  rule_marriageEitherCard: "After announcing, lead King or Ober/Queen (otherwise only the King)",
+  rule_closingCountsAtClose:
+    "After closing, the opponent's points at the moment of closing count (otherwise at the end)",
+  rule_schneiderBummerl: "Schneider-Bummerl: losing 0:7 counts as two Bummerl",
+  onlineNeedsPreset: "Online play needs Soft, Sharp or Tournament.",
+  houseRules: "House rules",
+  houseRulesText: "Apply to every table at your pub.",
+  playedWith: "Played with: {rules}, {deck}.",
   saved: "Saved",
   adsTitle: "Advertising plan",
   adsText:
@@ -410,21 +477,52 @@ export function errorText(code: string | undefined): string {
   return errors[code ?? ""] ?? errors.unknown;
 }
 
-export const SUIT_NAMES: Record<Lang, Record<string, string>> = {
+/** The deck of the table on screen; set by the table view. Other pages show the default. */
+export let deck: Deck = "doppeldeutsch";
+export function setDeck(next: string) {
+  deck = next === "franzoesisch" || next === "einfachdeutsch" ? next : "doppeldeutsch";
+}
+
+const GERMAN_SUITS: Record<Lang, Record<string, string>> = {
   de: { hearts: "Herz", diamonds: "Schellen", clubs: "Eichel", spades: "Laub" },
   en: { hearts: "hearts", diamonds: "bells", clubs: "acorns", spades: "leaves" },
 };
-
-/** Corner letters of the double-German pack: Ass, Zehner, König, Ober, Unter. */
-export const RANK_LABELS: Record<Lang, Record<string, string>> = {
+const GERMAN_LABELS: Record<Lang, Record<string, string>> = {
   de: { A: "A", "10": "10", K: "K", Q: "O", J: "U" },
   en: { A: "A", "10": "10", K: "K", Q: "O", J: "U" },
 };
-
-export const RANK_NAMES: Record<Lang, Record<string, string>> = {
+const GERMAN_RANKS: Record<Lang, Record<string, string>> = {
   de: { A: "Ass", "10": "Zehner", K: "König", Q: "Ober", J: "Unter" },
   en: { A: "Ace", "10": "Ten", K: "King", Q: "Ober", J: "Unter" },
 };
 
-export const suitName = (suit: string) => SUIT_NAMES[lang][suit] ?? suit;
-export const rankName = (rank: string) => RANK_NAMES[lang][rank] ?? rank;
+export const SUIT_NAMES: Record<Deck, Record<Lang, Record<string, string>>> = {
+  doppeldeutsch: GERMAN_SUITS,
+  einfachdeutsch: GERMAN_SUITS,
+  franzoesisch: {
+    de: { hearts: "Herz", diamonds: "Karo", clubs: "Kreuz", spades: "Pik" },
+    en: { hearts: "hearts", diamonds: "diamonds", clubs: "clubs", spades: "spades" },
+  },
+};
+
+/** Corner letters: German packs A, 10, K, O, U; French pack A, 10, K, D, B (English Q, J). */
+export const RANK_LABELS: Record<Deck, Record<Lang, Record<string, string>>> = {
+  doppeldeutsch: GERMAN_LABELS,
+  einfachdeutsch: GERMAN_LABELS,
+  franzoesisch: {
+    de: { A: "A", "10": "10", K: "K", Q: "D", J: "B" },
+    en: { A: "A", "10": "10", K: "K", Q: "Q", J: "J" },
+  },
+};
+
+export const RANK_NAMES: Record<Deck, Record<Lang, Record<string, string>>> = {
+  doppeldeutsch: GERMAN_RANKS,
+  einfachdeutsch: GERMAN_RANKS,
+  franzoesisch: {
+    de: { A: "Ass", "10": "Zehner", K: "König", Q: "Dame", J: "Bube" },
+    en: { A: "Ace", "10": "Ten", K: "King", Q: "Queen", J: "Jack" },
+  },
+};
+
+export const suitName = (suit: string) => SUIT_NAMES[deck][lang][suit] ?? suit;
+export const rankName = (rank: string) => RANK_NAMES[deck][lang][rank] ?? rank;

@@ -72,6 +72,23 @@ export const HandResult = schema(
 );
 export type HandResult = SchemaType<typeof HandResult>;
 
+/** The table's rule variant (see game/rules.ts). */
+export const TableRules = schema(
+  {
+    /** "weich", "scharf", "turnier" or "eigene". */
+    preset: t.string().default("weich"),
+    lookAtTricks: t.boolean().default(true),
+    exchangeLastCard: t.boolean().default(true),
+    exchangeFirstLead: t.boolean().default(true),
+    marriageBeforeTrick: t.boolean().default(true),
+    marriageEitherCard: t.boolean().default(true),
+    closingCountsAtClose: t.boolean().default(true),
+    schneiderBummerl: t.boolean().default(true),
+  },
+  "TableRules",
+);
+export type TableRules = SchemaType<typeof TableRules>;
+
 /** Venue art and ad text for this table; empty strings mean the classic look. */
 export const Branding = schema(
   {
@@ -120,6 +137,10 @@ export const GameState = schema(
     venueName: t.string().default(""),
     branding: t.ref(Branding).optional(),
     vsBot: t.boolean().default(false),
+    /** Rule variant and card deck of this table. */
+    rules: t.ref(TableRules),
+    /** "doppeldeutsch", "einfachdeutsch" or "franzoesisch". */
+    deck: t.string().default("doppeldeutsch"),
     isPrivate: t.boolean().default(false),
   },
   "GameState",

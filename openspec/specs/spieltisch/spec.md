@@ -14,7 +14,7 @@ Das System MUST nur angemeldeten Benutzern erlauben, einen Tisch zu eröffnen od
 - **THEN** wird der Beitritt abgelehnt
 
 ### Requirement: Tischarten
-Das System SHALL vier Tischarten anbieten: gegen den Computer, Online-Gegner suchen, privater Tisch per Link und Tisch in einem Wirtshaus. Online-Tische und Wirtshaus-Tische MUST bei der Gegnersuche getrennt bleiben.
+Das System SHALL vier Tischarten anbieten: gegen den Computer, Online-Gegner suchen, privater Tisch per Link und Tisch in einem Wirtshaus. Online-Tische und Wirtshaus-Tische MUST bei der Gegnersuche getrennt bleiben. Bei der Online-Gegnersuche MUST ein Spieler nur an Tische mit derselben Regel-Vorlage und demselben Kartenblatt kommen.
 
 #### Scenario: Online-Gegner suchen
 - **WHEN** ein Spieler einen Online-Gegner sucht und ein Online-Tisch auf einen Mitspieler wartet
@@ -28,6 +28,10 @@ Das System SHALL vier Tischarten anbieten: gegen den Computer, Online-Gegner suc
 - **WHEN** ein Spieler gegen den Computer spielen will
 - **THEN** beginnt das Spiel sofort mit dem Computer als Gegner
 
+#### Scenario: Andere Regeln online
+- **WHEN** ein Spieler online scharf sucht und nur ein weicher Online-Tisch wartet
+- **THEN** eröffnet er einen neuen Tisch statt sich dazuzusetzen
+
 ### Requirement: Spielbeginn
 Ein Tisch SHALL zwei Plätze haben. Sobald beide besetzt sind, MUST der Tisch für weitere Spieler gesperrt werden und das Bummerl beginnen. Ein Benutzer MUST nicht beide Plätze desselben Tisches besetzen.
 
@@ -36,7 +40,7 @@ Ein Tisch SHALL zwei Plätze haben. Sobald beide besetzt sind, MUST der Tisch f�
 - **THEN** werden die Karten gegeben und die Vorhand ist am Zug
 
 ### Requirement: Verdeckte Informationen
-Das System MUST jedem Spieler nur seine eigenen Handkarten, Augen und gewonnenen Karten übermitteln. Vom Gegner SHALL nur Kartenanzahl, Stichzahl, erster Stich, Spielpunkte und angesagte Ehen sichtbar sein. Die Reihenfolge des Talons MUST nur dem Server bekannt sein; nach dem Zudrehen MUST auch die Trumpfkarte nicht mehr übermittelt werden.
+Das System MUST jedem Spieler nur seine eigenen Handkarten, Augen und gewonnenen Karten übermitteln; beim scharfen Schnapsen MUST es auch die gewonnenen Karten nicht übermitteln. Vom Gegner SHALL nur Kartenanzahl, Stichzahl, erster Stich (nur beim weichen Schnapsen), Spielpunkte und angesagte Ehen sichtbar sein. Die Reihenfolge des Talons MUST nur dem Server bekannt sein; nach dem Zudrehen MUST auch die Trumpfkarte nicht mehr übermittelt werden.
 
 #### Scenario: Gegnerhand
 - **WHEN** die Karten gegeben sind
@@ -49,6 +53,10 @@ Das System MUST jedem Spieler nur seine eigenen Handkarten, Augen und gewonnenen
 #### Scenario: Trumpfkarte nach dem Zudrehen
 - **WHEN** der Talon zugedreht wurde
 - **THEN** erhalten beide Spieler nur noch die Trumpffarbe, nicht mehr die Trumpfkarte
+
+#### Scenario: Scharfe Stiche
+- **WHEN** beim scharfen Schnapsen ein Spieler einen Stich gewinnt
+- **THEN** erhält kein Spieler die Karten dieses Stichs, nur die Stichzahl
 
 ### Requirement: Regelprüfung auf dem Server
 Der Server MUST jeden Zug nach den Spielregeln prüfen und unerlaubte Züge ohne Änderung des Spielstands verwerfen.
@@ -98,3 +106,14 @@ Ein beendetes Bummerl zwischen zwei Menschen MUST als Sieg und Niederlage gespei
 #### Scenario: Wertung
 - **WHEN** ein Bummerl zwischen zwei Menschen endet
 - **THEN** steigt beim Gewinner die Zahl der Siege und beim Verlierer die Zahl der Niederlagen um 1
+
+### Requirement: Tisch-Einstellungen
+Jeder Tisch SHALL eine Regelvariante und ein Kartenblatt (doppeldeutsch, einfachdeutsch oder französisch) haben, die für beide Spieler gelten. Wer einen Tisch gegen den Computer oder einen privaten Tisch eröffnet, MUST Vorlagen oder eigene Regeln wählen können; bei der Online-Gegnersuche MUST nur eine Vorlage möglich sein. An Wirtshaus-Tischen MUST das System die Hausregeln verwenden, unabhängig von der Wahl des Spielers.
+
+#### Scenario: Eigene Regeln privat
+- **WHEN** ein Spieler mit eigenen Regeln einen privaten Tisch eröffnet
+- **THEN** gelten am Tisch genau diese Regeln
+
+#### Scenario: Wirtshaus-Tisch
+- **WHEN** ein Spieler mit gewählten weichen Regeln an einen Tisch eines Wirtshauses mit scharfen Hausregeln geht
+- **THEN** wird dort scharf gespielt
