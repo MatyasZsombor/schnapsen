@@ -11,11 +11,11 @@ Hauptsprache ist Deutsch; die Oberfläche lässt sich auf Englisch umschalten.
 
 [![Vorschau: ein Spiel im Wirtshaus-Design](docs/demo-vorschau.jpg)](docs/schnapsen-demo.mp4)
 
-Knapp 4 Minuten: Konto anlegen, Tisch-Einstellungen mit Regelvarianten (weich, scharf,
-Turnier) und drei Kartenblättern, Wirtshaus eintragen mit Werbepaket und Hausregeln,
-ein Spiel zu zweit am Wirtshaus-Tisch mit einfachdeutschen Karten und offenem ersten
-Stich, Pro ohne Werbung, ein Spiel mit doppeldeutschen Karten samt Zudrehen, ein
-scharfes Spiel mit französischen Karten, Regeln und Sprache.
+Gut 4½ Minuten: Eine Wirtin registriert ihr Wirtshaus mit eigenem Wirtshaus-Konto
+(Werbepaket, eigene Bilder, Hausregeln, QR-Code mit geheimem Schlüssel). Ein Spieler
+registriert sich, kommt ohne QR-Code nicht ins Wirtshaus, scannt ihn und spielt dort mit
+einfachdeutschen Karten. Danach zuhause: Pro, ein Spiel gegen den Computer samt Zudrehen,
+ein scharfes Spiel mit französischen Karten, Rangliste, Regelvarianten und Sprache.
 [Video ansehen](docs/schnapsen-demo.mp4)
 
 ## Funktionen
