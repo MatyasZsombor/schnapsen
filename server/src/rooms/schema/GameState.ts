@@ -35,11 +35,15 @@ export const Player = schema(
     bummerl: t.uint8().default(0),
     /** Ready for the next hand or a rematch. */
     ready: t.boolean().default(false),
+    /** The first trick the player won; it lies face up for both players. */
+    firstTrick: t.array(Card),
 
     // Private: only sent to the player who owns them (StateView).
     hand: t.array(Card).view(),
     points: t.uint8().view().default(0),
     pending: t.uint8().view().default(0),
+    /** All cards the player has won this hand. */
+    won: t.array(Card).view(),
   },
   "Player",
 );

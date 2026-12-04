@@ -63,6 +63,28 @@ describe("SchnapsenRoom", () => {
     expect(view.players.get(b.sessionId)?.hand ?? []).toHaveLength(0);
   });
 
+  it("shows won cards to their owner and the first trick to both", async () => {
+    const { room, a, b } = await table();
+    const clients = [a, b];
+    const hand = matchOf(room).hand;
+    for (const seat of [0, 1] as const) {
+      clients[seat].send("play", { card: hand.legalCards(seat)[0] });
+      await room.waitForMessage("play");
+    }
+    const winner = hand.tricks[0] === 1 ? 0 : 1;
+    const [mine, theirs] = winner === 0 ? [a, b] : [b, a];
+    const winnerId = mine.sessionId;
+    await vi.waitFor(() => {
+      const own = (mine.state as unknown as GameState).players.get(winnerId);
+      expect(own?.won).toHaveLength(2);
+      expect(own?.firstTrick).toHaveLength(2);
+      expect((theirs.state as unknown as GameState).players.get(winnerId)?.firstTrick).toHaveLength(
+        2,
+      );
+    });
+    expect((theirs.state as unknown as GameState).players.get(winnerId)?.won ?? []).toHaveLength(0);
+  });
+
   it("ignores moves out of turn", async () => {
     const { room, b } = await table();
     const hand = matchOf(room).hand;

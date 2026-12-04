@@ -4,7 +4,7 @@ import { publicUser, userFromToken, type PublicUser } from "../auth.js";
 import { randomSponsor, venueBranding } from "../api/router.js";
 import { findVenueBySlug, recordMatch, type VenueRow } from "../db.js";
 import { chooseBotAction, type BotAction } from "../game/bot.js";
-import { cardId } from "../game/cards.js";
+import { cardId, type CardData } from "../game/cards.js";
 import { Match, other, type Seat } from "../game/engine.js";
 import {
   Branding,
@@ -368,18 +368,12 @@ export class SchnapsenRoom extends Room<{
       player.pending = hand.pending[seat];
       player.gamePoints = match.gamePoints[seat];
 
+      const client = this.clients.getById(sessionId);
       const cards = hand.hands[seat];
       player.handCount = cards.length;
-      const current = player.hand.map((c) => `${c.suit}-${c.rank}`).join();
-      if (current !== cards.map(cardId).join()) {
-        player.hand.clear();
-        const client = this.clients.getById(sessionId);
-        for (const data of cards) {
-          const card = new Card(data);
-          player.hand.push(card);
-          client?.view?.add(card);
-        }
-      }
+      syncCards(player.hand, cards, client);
+      syncCards(player.won, hand.won[seat], client);
+      syncCards(player.firstTrick, hand.won[seat].slice(0, 2));
     }
   }
 
@@ -388,6 +382,7 @@ export class SchnapsenRoom extends Room<{
     const view = new StateView();
     view.add(player);
     for (const card of player.hand) view.add(card);
+    for (const card of player.won) view.add(card);
     client.view = view;
   }
 
@@ -415,6 +410,17 @@ export class SchnapsenRoom extends Room<{
     this.timer?.clear();
     this.turnTimer?.clear();
     this.botTimer?.clear();
+  }
+}
+
+/** Replace a card list when it changed; private lists also go into the owner's view. */
+function syncCards(target: Player["hand"], source: CardData[], client?: Client) {
+  if (target.map((c) => `${c.suit}-${c.rank}`).join() === source.map(cardId).join()) return;
+  target.clear();
+  for (const data of source) {
+    const card = new Card(data);
+    target.push(card);
+    client?.view?.add(card);
   }
 }
 

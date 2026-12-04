@@ -55,6 +55,8 @@ export class Hand {
   /** Marriage points waiting for the player's first trick. */
   pending: [number, number] = [0, 0];
   tricks: [number, number] = [0, 0];
+  /** Cards each player has won, two per trick, in the order won. */
+  won: [CardData[], CardData[]] = [[], []];
   /** Whose move it is; null while a finished trick waits to be collected, or after the hand. */
   turn: Seat | null;
   trick: PlayedCard[] = [];
@@ -119,9 +121,12 @@ export class Hand {
     return true;
   }
 
-  /** Close the stock ("zudrehen"): no more drawing, strict rules from now on. */
+  /**
+   * Close the stock ("zudrehen"): no more drawing, strict rules from now on.
+   * Not allowed once only one card lies on the trump card.
+   */
   canClose(seat: Seat): boolean {
-    return this.isLeading(seat) && !this.closed && this.stock.length >= 2;
+    return this.isLeading(seat) && !this.closed && this.stock.length > 2;
   }
 
   close(seat: Seat): boolean {
@@ -194,6 +199,7 @@ export class Hand {
     const winner = beats(follow.card, lead.card, this.trumpSuit) ? follow.seat : lead.seat;
     this.points[winner] += POINTS[lead.card.rank] + POINTS[follow.card.rank];
     this.tricks[winner]++;
+    this.won[winner].push(lead.card, follow.card);
     if (this.tricks[winner] === 1 && this.pending[winner] > 0) {
       this.points[winner] += this.pending[winner];
       this.pending[winner] = 0;

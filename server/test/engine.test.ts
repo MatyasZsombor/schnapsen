@@ -152,6 +152,27 @@ describe("trump exchange and closing", () => {
     expect(hand.stock).toHaveLength(10);
   });
 
+  it("cannot close when only one card lies on the trump card", () => {
+    const hand = setup({ p0: "hA h10 hK cA c10", p1: "hJ dA d10 dK sJ", stock: "dJ cQ" });
+    expect(hand.canClose(0)).toBe(false);
+    expect(hand.close(0)).toBe(false);
+    hand.stock = cs("dJ dQ cQ");
+    expect(hand.close(0)).toBe(true);
+  });
+
+  it("keeps the cards each player won, in order", () => {
+    const hand = setup({
+      p0: "hA h10 hK cA c10",
+      p1: "hJ dA d10 dK sJ",
+      stock: "dJ dQ sA s10 sK sQ hQ cQ cK cJ",
+      trump: "clubs",
+    });
+    trick(hand, "hA", "hJ");
+    trick(hand, "cA", "dK");
+    expect(hand.won[0]).toEqual(cs("hA hJ cA dK"));
+    expect(hand.won[1]).toEqual([]);
+  });
+
   it("gives the closer game points by the opponent's state at closing", () => {
     const hand = setup({
       p0: "hA h10 cA c10 cK",

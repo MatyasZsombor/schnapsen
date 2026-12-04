@@ -10,7 +10,7 @@ const RULES = {
     sections: [
       [
         "Karten und Augen",
-        "Ass 11, Zehner 10, König 4, Dame 3, Bube 2. In jeder Farbe gibt es diese fünf Karten; zusammen sind es 120 Augen.",
+        "Gespielt wird mit doppeldeutschen Karten in den Farben Herz, Schellen, Eichel und Laub. Ass 11, Zehner 10, König 4, Ober 3, Unter 2. In jeder Farbe gibt es diese fünf Karten; zusammen sind es 120 Augen.",
       ],
       [
         "Geben",
@@ -18,7 +18,7 @@ const RULES = {
       ],
       [
         "Stiche",
-        "Wer ausspielt, legt eine Karte; der andere legt eine dazu. Die höhere Karte der ausgespielten Farbe gewinnt, Trumpf sticht jede andere Farbe. Der Gewinner nimmt den Stich, zieht zuerst vom Talon und spielt als Nächster aus.",
+        "Wer ausspielt, legt eine Karte; der andere legt eine dazu. Die höhere Karte der ausgespielten Farbe gewinnt, Trumpf sticht jede andere Farbe. Der Gewinner nimmt den Stich, zieht zuerst vom Talon und spielt als Nächster aus. Den ersten Stich legt jeder offen hin, damit beide sehen, wer schon einen Stich hat; deine eigenen Stiche kannst du jederzeit ansehen.",
       ],
       [
         "Solange der Talon offen ist",
@@ -30,15 +30,15 @@ const RULES = {
       ],
       [
         "20er und 40er",
-        "Hast du König und Dame einer Farbe, kannst du beim Ausspielen ansagen und eine der beiden ausspielen: 20 Augen, in Trumpf 40. Die Augen zählen erst, wenn du einen Stich gemacht hast.",
+        "Hast du König und Ober einer Farbe, kannst du beim Ausspielen ansagen und eine der beiden ausspielen: 20 Augen, in Trumpf 40. Die Augen zählen erst, wenn du einen Stich gemacht hast.",
       ],
       [
         "Trumpf austauschen",
-        "Mit dem Trumpf-Buben kannst du beim Ausspielen die aufgedeckte Trumpfkarte unter dem Talon austauschen, solange noch mehr als zwei Karten im Talon liegen.",
+        "Mit dem Trumpf-Unter kannst du beim Ausspielen die aufgedeckte Trumpfkarte unter dem Talon austauschen, solange noch mehr als zwei Karten im Talon liegen.",
       ],
       [
         "Zudrehen",
-        "Beim Ausspielen kannst du den Talon zudrehen. Dann wird nicht mehr gezogen und es gilt Farb- und Stichzwang. Erreichst du 66, zählt der Stand des Gegners beim Zudrehen. Schaffst du es nicht, bekommt der Gegner 2 Punkte (3, wenn er beim Zudrehen noch keinen Stich hatte).",
+        "Beim Ausspielen kannst du den Talon zudrehen, solange noch mehr als eine Karte auf der Trumpfkarte liegt. Die Trumpfkarte wird dabei verdeckt auf den Talon gelegt. Dann wird nicht mehr gezogen und es gilt Farb- und Stichzwang. Erreichst du 66, zählt der Stand des Gegners beim Zudrehen. Schaffst du es nicht, bekommt der Gegner 2 Punkte (3, wenn er beim Zudrehen noch keinen Stich hatte).",
       ],
       [
         "Punkte",
@@ -61,7 +61,7 @@ const RULES = {
     sections: [
       [
         "Cards and points",
-        "Ace 11, Ten 10, King 4, Queen 3, Jack 2. Each suit has these five cards; together they are worth 120 points.",
+        "The game uses the Austrian double-German pack with the suits hearts, bells, acorns and leaves. Ace 11, Ten 10, King 4, Ober 3, Unter 2. Each suit has these five cards; together they are worth 120 points.",
       ],
       [
         "Dealing",
@@ -69,7 +69,7 @@ const RULES = {
       ],
       [
         "Tricks",
-        "The leader plays a card and the other player adds one. The higher card of the suit led wins; a trump beats any other suit. The winner takes the trick, draws first from the stock and leads next.",
+        "The leader plays a card and the other player adds one. The higher card of the suit led wins; a trump beats any other suit. The winner takes the trick, draws first from the stock and leads next. Each player's first trick lies face up, so both can see who has a trick; you can look at your own tricks at any time.",
       ],
       [
         "While the stock is open",
@@ -81,15 +81,15 @@ const RULES = {
       ],
       [
         "Marriages (20 and 40)",
-        "Holding King and Queen of a suit, you can announce them when leading and play one of the two: 20 points, 40 in trumps. The points count once you have won a trick.",
+        "Holding King and Ober of a suit, you can announce them when leading and play one of the two: 20 points, 40 in trumps. The points count once you have won a trick.",
       ],
       [
         "Exchanging the trump",
-        "When leading, you can swap the trump Jack for the face-up trump card while more than two cards remain in the stock.",
+        "When leading, you can swap the trump Unter for the face-up trump card while more than two cards remain in the stock.",
       ],
       [
         "Closing",
-        "When leading, you can close the stock. No more cards are drawn and the strict rules apply. If you reach 66, the opponent's state at the moment of closing counts. If you fail, the opponent scores 2 points (3 if they had no trick when you closed).",
+        "When leading, you can close the stock while more than one card lies on the trump card. The trump card is then turned face down onto the stock. No more cards are drawn and the strict rules apply. If you reach 66, the opponent's state at the moment of closing counts. If you fail, the opponent scores 2 points (3 if they had no trick when you closed).",
       ],
       [
         "Scoring",

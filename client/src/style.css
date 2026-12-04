@@ -913,11 +913,66 @@ table.ranking tbody tr:nth-child(1) td:first-child {
 
 .pile {
   display: flex;
+  align-items: center;
+  gap: 0.35rem;
   --card-w: clamp(30px, 4vw, 44px);
+  min-height: calc(var(--card-w) * 1.4);
 }
 
-.pile .card + .card {
+button.pile {
+  background: none;
+  border: 0;
+  padding: 3px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+
+button.pile:hover:not(.empty),
+button.pile:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+button.pile.empty {
+  cursor: default;
+}
+
+.pile .first-trick,
+.pile .trick-backs {
+  display: flex;
+}
+
+.pile .first-trick .card + .card {
+  margin-left: calc(var(--card-w) * -0.3);
+}
+
+.pile .trick-backs .card + .card {
   margin-left: calc(var(--card-w) * -0.85);
+}
+
+.tricks-dialog {
+  max-width: 480px;
+}
+
+.trick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.6rem 1rem;
+  width: 100%;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.trick-pair {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.trick-pair .mini-cards {
+  margin-top: 0;
+  --card-w: 46px;
 }
 
 .hand {
@@ -1014,10 +1069,6 @@ table.ranking tbody tr:nth-child(1) td:first-child {
   left: calc(var(--card-w) * 0.65);
   top: 50%;
   transform: translateY(-50%) rotate(90deg);
-}
-
-.stock .trump-card.closed {
-  transform: translateY(-50%) rotate(75deg);
 }
 
 .stock-pile {

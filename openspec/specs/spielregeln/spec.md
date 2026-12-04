@@ -7,11 +7,15 @@ Legt fest, wie eine Partie Schnapsen zu zweit nach österreichischen Regeln abl�
 ## Requirements
 
 ### Requirement: Kartenspiel und Augen
-Das Spiel SHALL mit 20 Karten gespielt werden: Ass, Zehner, König, Dame und Bube in den Farben Herz, Karo, Kreuz und Pik. Die Augen MUST Ass 11, Zehner 10, König 4, Dame 3 und Bube 2 betragen.
+Das Spiel SHALL mit 20 doppeldeutschen Karten gespielt werden: Ass, Zehner, König, Ober und Unter in den Farben Herz, Schellen, Eichel und Laub. Die Augen MUST Ass 11, Zehner 10, König 4, Ober 3 und Unter 2 betragen.
 
 #### Scenario: Augen eines Stichs
 - **WHEN** ein Stich aus Herz-Ass und Herz-König besteht
 - **THEN** bekommt der Gewinner des Stichs 15 Augen
+
+#### Scenario: Ober und Unter
+- **WHEN** ein Stich aus Laub-Ober und Laub-Unter besteht
+- **THEN** bekommt der Gewinner des Stichs 5 Augen
 
 ### Requirement: Geben
 Zu Beginn jedes Spiels SHALL jeder Spieler 5 Karten erhalten. Die übrigen 10 Karten MUST den Talon bilden, dessen unterste Karte offen liegt und die Trumpffarbe bestimmt. Die Vorhand (nicht der Geber) MUST zuerst ausspielen.
@@ -24,12 +28,12 @@ Zu Beginn jedes Spiels SHALL jeder Spieler 5 Karten erhalten. Die übrigen 10 Ka
 Die höhere Karte der ausgespielten Farbe SHALL den Stich gewinnen. Eine Trumpfkarte MUST jede Karte einer anderen Farbe stechen. Eine Karte einer anderen Farbe ohne Trumpf MUST den Stich verlieren.
 
 #### Scenario: Trumpf sticht
-- **WHEN** Herz-Ass ausgespielt wird, Kreuz Trumpf ist und der Gegner Kreuz-Bube legt
+- **WHEN** Herz-Ass ausgespielt wird, Eichel Trumpf ist und der Gegner Eichel-Unter legt
 - **THEN** gewinnt der Gegner den Stich
 
 #### Scenario: Fremde Farbe verliert
-- **WHEN** Herz-Bube ausgespielt wird und der Gegner Pik-Ass legt, ohne dass Pik Trumpf ist
-- **THEN** gewinnt der Ausspielende den Stich
+- **WHEN** Herz-Unter ausgespielt wird und der Gegner Laub-Ass legt, ohne dass Laub Trumpf ist
+- **THEN** gewinnt der Ausspieler den Stich
 
 ### Requirement: Ziehen vom Talon
 Solange der Talon offen ist, SHALL nach jedem Stich zuerst der Gewinner und dann der Verlierer eine Karte ziehen. Die offene Trumpfkarte MUST als letzte gezogen werden. Der Gewinner des Stichs MUST als Nächster ausspielen.
@@ -49,45 +53,49 @@ Solange der Talon offen ist und noch Karten enthält, SHALL der zweite Spieler j
 Ist der Talon leer oder zugedreht, MUST der zweite Spieler die ausgespielte Farbe bedienen und den Stich gewinnen, wenn er kann. Ohne die Farbe MUST er mit Trumpf stechen, wenn er Trumpf hat. Sonst darf er jede Karte legen.
 
 #### Scenario: Überstechen in Farbe
-- **WHEN** der Talon leer ist, Herz-König ausgespielt wird und der Gegner Herz-Ass und Herz-Bube hat
+- **WHEN** der Talon leer ist, Herz-König ausgespielt wird und der Gegner Herz-Ass und Herz-Unter hat
 - **THEN** darf der Gegner nur Herz-Ass legen
 
 #### Scenario: Bedienen ohne Überstechen
-- **WHEN** der Talon leer ist, Herz-Ass ausgespielt wird und der Gegner nur Herz-Bube in Herz hat
-- **THEN** muss der Gegner Herz-Bube legen
+- **WHEN** der Talon leer ist, Herz-Ass ausgespielt wird und der Gegner nur Herz-Unter in Herz hat
+- **THEN** muss der Gegner Herz-Unter legen
 
 #### Scenario: Trumpfzwang
 - **WHEN** der Talon leer ist, Herz ausgespielt wird und der Gegner kein Herz, aber Trumpf hat
 - **THEN** darf der Gegner nur Trumpfkarten legen
 
 ### Requirement: Ansagen (20er und 40er)
-Wer am Ausspielen ist und König und Dame derselben Farbe hält, SHALL diese Ehe ansagen dürfen und MUST dann eine der beiden Karten ausspielen. Eine Ehe zählt 20 Augen, in Trumpf 40. Die Augen MUST erst gutgeschrieben werden, wenn der Spieler mindestens einen Stich hat.
+Wer am Ausspielen ist und König und Ober derselben Farbe hält, SHALL diese Ehe ansagen dürfen und MUST dann eine der beiden Karten ausspielen. Eine Ehe zählt 20 Augen, in Trumpf 40. Die Augen MUST erst gutgeschrieben werden, wenn der Spieler mindestens einen Stich hat.
 
 #### Scenario: 20er vor dem ersten Stich
 - **WHEN** ein Spieler ohne Stich einen 20er ansagt
 - **THEN** werden die 20 Augen vorgemerkt und mit seinem ersten Stich gutgeschrieben
 
 #### Scenario: Ansage mit falscher Karte
-- **WHEN** ein Spieler eine Ehe ansagt, aber eine andere Karte als König oder Dame dieser Farbe spielt
+- **WHEN** ein Spieler eine Ehe ansagt, aber eine andere Karte als König oder Ober dieser Farbe spielt
 - **THEN** wird der Zug abgelehnt
 
 ### Requirement: Trumpf austauschen
-Wer am Ausspielen ist und den Trumpf-Buben hält, SHALL ihn gegen die offene Trumpfkarte tauschen dürfen, solange der Talon offen ist und mehr als zwei Karten enthält.
+Wer am Ausspielen ist und den Trumpf-Unter hält, SHALL ihn gegen die offene Trumpfkarte tauschen dürfen, solange der Talon offen ist und mehr als zwei Karten enthält.
 
 #### Scenario: Austausch erlaubt
-- **WHEN** ein Spieler am Ausspielen den Trumpf-Buben hält und der Talon 4 Karten hat
-- **THEN** nimmt er die offene Trumpfkarte auf und der Bube liegt offen unter dem Talon
+- **WHEN** ein Spieler am Ausspielen den Trumpf-Unter hält und der Talon 4 Karten hat
+- **THEN** nimmt er die offene Trumpfkarte auf und der Unter liegt offen unter dem Talon
 
 #### Scenario: Austausch zu spät
 - **WHEN** der Talon nur noch 2 Karten hat
 - **THEN** ist der Austausch nicht erlaubt
 
 ### Requirement: Zudrehen
-Wer am Ausspielen ist, SHALL den Talon zudrehen dürfen, solange er offen ist und mindestens 2 Karten enthält. Danach MUST nicht mehr gezogen werden und es MUST Farb- und Stichzwang gelten. Augen und Stiche des Gegners zum Zeitpunkt des Zudrehens MUST für die Wertung festgehalten werden.
+Wer am Ausspielen ist, SHALL den Talon zudrehen dürfen, solange er offen ist und mehr als eine Karte auf der Trumpfkarte liegt, der Talon also mindestens 3 Karten enthält. Beim Zudrehen MUST die Trumpfkarte verdeckt auf den Talon gelegt werden. Danach MUST nicht mehr gezogen werden und es MUST Farb- und Stichzwang gelten. Augen und Stiche des Gegners zum Zeitpunkt des Zudrehens MUST für die Wertung festgehalten werden.
 
 #### Scenario: Zugedreht
 - **WHEN** ein Spieler zudreht
-- **THEN** wird nach den folgenden Stichen nicht mehr gezogen und die Trumpfkarte liegt verdeckt
+- **THEN** wird nach den folgenden Stichen nicht mehr gezogen und die Trumpfkarte liegt verdeckt auf dem Talon
+
+#### Scenario: Nur eine Karte auf dem Trumpf
+- **WHEN** der Talon nur noch 2 Karten hat (eine Karte auf der Trumpfkarte)
+- **THEN** ist Zudrehen nicht erlaubt
 
 ### Requirement: Ende eines Spiels
 Ein Spieler, der 66 Augen erreicht (auch durch eine Ansage), SHALL das Spiel sofort gewinnen. Erreicht niemand 66 und sind alle Karten gespielt, MUST der Gewinner des letzten Stichs das Spiel gewinnen, außer der Talon wurde zugedreht.
@@ -135,3 +143,14 @@ Das System SHALL einen Computergegner anbieten, der nur erlaubte Züge macht und
 #### Scenario: Regelkonforme Partie
 - **WHEN** der Computer eine ganze Partie spielt
 - **THEN** ist jeder seiner Züge nach den Regeln erlaubt
+
+### Requirement: Gewonnene Stiche
+Jeder Spieler SHALL seine gewonnenen Stiche behalten. Der erste Stich jedes Spielers MUST offen liegen, damit beide Spieler sehen, wer schon einen Stich hat. Seine eigenen Stiche SHALL ein Spieler jederzeit ansehen dürfen.
+
+#### Scenario: Erster Stich offen
+- **WHEN** ein Spieler seinen ersten Stich gewinnt
+- **THEN** sehen beide Spieler die zwei Karten dieses Stichs
+
+#### Scenario: Eigene Stiche ansehen
+- **WHEN** ein Spieler drei Stiche gewonnen hat und sie ansehen will
+- **THEN** sieht er alle sechs Karten, nach Stichen geordnet

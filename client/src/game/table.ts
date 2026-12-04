@@ -1,8 +1,14 @@
-import { beats, legalFollows, type CardData, type Suit } from "../../../server/src/game/cards";
+import {
+  POINTS,
+  beats,
+  legalFollows,
+  type CardData,
+  type Suit,
+} from "../../../server/src/game/cards";
 import type { GameState } from "../../../server/src/rooms/schema/GameState";
 import { cardBack, cardFace, cssImage, suitIcon } from "../cards";
 import { h, mount, toast } from "../dom";
-import { suitName, t } from "../i18n";
+import { rankName, suitName, t } from "../i18n";
 import { navigate } from "../router";
 import { showAds, sponsorBanner } from "../views/common";
 import { current, joinTable, leaveTable, type GameRoom } from "./connection";
@@ -62,7 +68,14 @@ export function gameView(root: HTMLElement) {
   const myName = h("div", { class: "seat-name" });
   const myInfo = h("div", { class: "seat-info" });
   const myTimer = h("div", { class: "turn-timer" });
-  const myPile = h("div", { class: "pile" });
+  const myPile = h("button", {
+    class: "pile mine",
+    type: "button",
+    title: t("showTricks"),
+    "aria-label": t("showTricks"),
+    on: { click: () => showTricks() },
+  });
+  const tricksDialog = h("div", { class: "overlay prompt", hidden: true });
   const actions = h("div", { class: "actions" });
 
   const scoreboard = h("aside", { class: "scoreboard" });
@@ -93,6 +106,7 @@ export function gameView(root: HTMLElement) {
     ),
     overlay,
     prompt,
+    tricksDialog,
     status,
   );
 
@@ -190,8 +204,9 @@ export function gameView(root: HTMLElement) {
     const pending = me.pending ? ` (${t("pendingPoints", { n: me.pending })})` : "";
     myInfo.textContent = `${t("yourPoints")}: ${me.points ?? 0}${pending} · ${t("tricks")}: ${me.tricks}`;
 
-    renderPile(oppPile, opp?.tricks ?? 0, backImage);
-    renderPile(myPile, me.tricks, backImage);
+    renderPile(oppPile, opp, backImage);
+    renderPile(myPile, me, backImage);
+    if (!tricksDialog.hidden) showTricks();
 
     // Opponent's hand (backs only).
     const oppKey = `${opp?.handCount ?? 0}|${backImage}`;
@@ -308,7 +323,7 @@ export function gameView(root: HTMLElement) {
           if (previous.size > 0 && !previous.has(cid)) el.classList.add("drawn");
           const canMarry = marriageSuits.has(card.suit) && (card.rank === "K" || card.rank === "Q");
           if (canMarry) el.classList.add("marriage");
-          el.setAttribute("aria-label", `${card.rank} ${suitName(card.suit)}`);
+          el.setAttribute("aria-label", `${rankName(card.rank)} ${suitName(card.suit)}`);
           el.addEventListener("click", () => {
             if (!playable) return;
             if (canMarry) {
@@ -331,7 +346,8 @@ export function gameView(root: HTMLElement) {
     // Actions.
     const hasTrumpJack = hand.some((c) => c.suit === state.trumpSuit && c.rank === "J");
     const canExchange = leading && !state.closed && state.stockCount > 2 && hasTrumpJack;
-    const canClose = leading && !state.closed && state.stockCount >= 2;
+    // Not once only one card lies on the trump card.
+    const canClose = leading && !state.closed && state.stockCount > 2;
     mount(
       actions,
       canExchange
@@ -378,30 +394,77 @@ export function gameView(root: HTMLElement) {
     renderOverlay(state, me, opp);
   };
 
-  function renderPile(el: HTMLElement, tricks: number, backImage: string) {
-    const key = `${tricks}|${backImage}`;
+  /** Won tricks: the first one lies face up, the others face down beside it. */
+  function renderPile(el: HTMLElement, player: PlayerState | undefined, backImage: string) {
+    const tricks = player?.tricks ?? 0;
+    const first = [...(player?.firstTrick ?? [])];
+    const key = `${tricks}|${first.map(id).join()}|${backImage}`;
     if (el.dataset.key === key) return;
     el.dataset.key = key;
+    el.classList.toggle("empty", tricks === 0);
     mount(
       el,
-      Array.from({ length: Math.min(tricks, 4) }, () => cardBack(backImage)),
+      first.length ? h("div", { class: "first-trick" }, ...first.map((c) => cardFace(c))) : null,
+      tricks > 1
+        ? h(
+            "div",
+            { class: "trick-backs" },
+            ...Array.from({ length: Math.min(tricks - 1, 4) }, () => cardBack(backImage)),
+          )
+        : null,
     );
+  }
+
+  /** The player's own won tricks, two cards per trick. */
+  function showTricks() {
+    const me = room.state?.players?.get(room.sessionId) as PlayerState | undefined;
+    if (!me) return;
+    const cards = [...(me.won ?? [])];
+    const pairs: (typeof cards)[] = [];
+    for (let i = 0; i + 1 < cards.length; i += 2) pairs.push([cards[i], cards[i + 1]]);
+    const points = cards.reduce((sum, c) => sum + (POINTS[c.rank as CardData["rank"]] ?? 0), 0);
+    mount(
+      tricksDialog,
+      h(
+        "div",
+        { class: "dialog tricks-dialog" },
+        h("h3", null, t("yourTricks")),
+        pairs.length
+          ? h(
+              "div",
+              { class: "trick-list" },
+              ...pairs.map((pair, i) =>
+                h(
+                  "div",
+                  { class: "trick-pair" },
+                  h("span", { class: "muted small" }, `${i + 1}.`),
+                  h("div", { class: "mini-cards" }, ...pair.map((c) => cardFace(c))),
+                ),
+              ),
+            )
+          : h("p", { class: "muted" }, t("noTricks")),
+        pairs.length ? h("p", null, t("tricksPoints", { n: points })) : null,
+        h(
+          "button",
+          { class: "btn primary", on: { click: () => (tricksDialog.hidden = true) } },
+          t("done"),
+        ),
+      ),
+    );
+    tricksDialog.hidden = false;
   }
 
   function renderStock(el: HTMLElement, state: State, backImage: string) {
     const children: Node[] = [];
     if (state.stockCount > 0) {
-      const trumpCard = state.trumpCard;
+      // Once closed, the trump card lies face down on top of the stock.
+      const trumpCard = state.closed ? undefined : state.trumpCard;
       if (trumpCard) {
         const face = cardFace(trumpCard);
         face.classList.add("trump-card");
         children.push(face);
-      } else if (state.closed) {
-        const back = cardBack(backImage);
-        back.classList.add("trump-card", "closed");
-        children.push(back);
       }
-      const hidden = state.closed ? state.stockCount : state.stockCount - 1;
+      const hidden = trumpCard ? state.stockCount - 1 : state.stockCount;
       const pile = h("div", { class: "stock-pile" });
       for (let i = 0; i < Math.min(hidden, 5); i++) {
         const back = cardBack(backImage);
@@ -736,6 +799,7 @@ export function gameView(root: HTMLElement) {
     window.clearInterval(countdown);
     window.clearTimeout(bannerTimer);
     document.body.classList.remove("in-game");
+    tricksDialog.hidden = true;
   };
 }
 

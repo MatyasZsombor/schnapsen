@@ -140,6 +140,11 @@ const de = {
   marriageQuestion: "{points} in {suit} ansagen?",
   marriageAnnounced: "{name} sagt {points} in {suit}",
   lastTrick: "Letzter Stich",
+  showTricks: "Deine Stiche ansehen",
+  yourTricks: "Deine Stiche",
+  noTricks: "Du hast noch keinen Stich.",
+  tricksPoints: "Augen in deinen Stichen: {n}",
+  done: "Schließen",
   handWon: "Du gewinnst das Spiel",
   handLost: "{name} gewinnt das Spiel",
   plusPoints: "+{n} Punkte",
@@ -329,6 +334,11 @@ const en: Dict = {
   marriageQuestion: "Announce {points} in {suit}?",
   marriageAnnounced: "{name} announces {points} in {suit}",
   lastTrick: "Last trick",
+  showTricks: "Show your tricks",
+  yourTricks: "Your tricks",
+  noTricks: "You have no trick yet.",
+  tricksPoints: "Points in your tricks: {n}",
+  done: "Close",
   handWon: "You win the game",
   handLost: "{name} wins the game",
   plusPoints: "+{n} points",
@@ -401,14 +411,20 @@ export function errorText(code: string | undefined): string {
 }
 
 export const SUIT_NAMES: Record<Lang, Record<string, string>> = {
-  de: { hearts: "Herz", diamonds: "Karo", clubs: "Kreuz", spades: "Pik" },
-  en: { hearts: "hearts", diamonds: "diamonds", clubs: "clubs", spades: "spades" },
+  de: { hearts: "Herz", diamonds: "Schellen", clubs: "Eichel", spades: "Laub" },
+  en: { hearts: "hearts", diamonds: "bells", clubs: "acorns", spades: "leaves" },
 };
 
-/** Corner letters: German Bube/Dame, English Jack/Queen. */
+/** Corner letters of the double-German pack: Ass, Zehner, König, Ober, Unter. */
 export const RANK_LABELS: Record<Lang, Record<string, string>> = {
-  de: { A: "A", "10": "10", K: "K", Q: "D", J: "B" },
-  en: { A: "A", "10": "10", K: "K", Q: "Q", J: "J" },
+  de: { A: "A", "10": "10", K: "K", Q: "O", J: "U" },
+  en: { A: "A", "10": "10", K: "K", Q: "O", J: "U" },
+};
+
+export const RANK_NAMES: Record<Lang, Record<string, string>> = {
+  de: { A: "Ass", "10": "Zehner", K: "König", Q: "Ober", J: "Unter" },
+  en: { A: "Ace", "10": "Ten", K: "King", Q: "Ober", J: "Unter" },
 };
 
 export const suitName = (suit: string) => SUIT_NAMES[lang][suit] ?? suit;
+export const rankName = (rank: string) => RANK_NAMES[lang][rank] ?? rank;
