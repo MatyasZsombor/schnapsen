@@ -115,6 +115,12 @@ Der Container hört auf Port 2567 und speichert Datenbank und Bilder im Volume
 `/data`. Davor gehört ein Reverse-Proxy mit HTTPS (zum Beispiel Caddy); WebSockets
 müssen durchgereicht werden.
 
+### LeoCloud (HTL Leonding)
+
+Manifeste und Befehle in [`deploy/leocloud`](deploy/leocloud/README.md): Image für
+`linux/amd64` nach ghcr.io, ein Pod mit 1-GiB-Volume für die Datenbank, Ingress auf dem
+eigenen Hostnamen. Die Schritte beschreibt der Skill in `.claude/skills/leocloud`.
+
 ### Stripe einrichten
 
 1. Zwei Produkte mit Monatspreis anlegen (Pro und Werbepaket), die Preis-IDs in

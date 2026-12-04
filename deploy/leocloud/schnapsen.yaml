@@ -1,0 +1,103 @@
+# Schnapsen on LeoCloud (HTL Leonding). HOST and IMAGE are filled in when
+# applying, see deploy/leocloud/README.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: schnapsen-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schnapsen
+  labels:
+    app: schnapsen
+spec:
+  replicas: 1
+  # SQLite on one volume: the old pod stops before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: schnapsen
+  template:
+    metadata:
+      labels:
+        app: schnapsen
+    spec:
+      securityContext:
+        # The image runs as user "node" (1000); the volume must be writable for it.
+        fsGroup: 1000
+      containers:
+        - name: schnapsen
+          image: IMAGE
+          ports:
+            - containerPort: 2567
+          env:
+            - name: PUBLIC_URL
+              value: https://HOST
+            - name: DATA_DIR
+              value: /data
+            # Demo server: plans without payment, reset mails in the log.
+            - name: PAYMENTS_DEMO
+              value: "1"
+            - name: MAIL_DEMO
+              value: "1"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 2567
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 2567
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: schnapsen-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: schnapsen
+spec:
+  selector:
+    app: schnapsen
+  ports:
+    - port: 80
+      targetPort: 2567
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: schnapsen
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: HOST
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: schnapsen
+                port:
+                  number: 80
