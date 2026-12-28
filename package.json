@@ -22,13 +22,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@fission-ai/openspec": "^2.4.1",
+    "@fission-ai/openspec": "^2.4.2",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "license": "MIT",
   "overrides": {
