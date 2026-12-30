@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@colyseus/schema": "^5.0.52",
+    "@colyseus/schema": "^5.0.53",
     "colyseus": "^0.18.12",
     "express": "^5.3.0",
     "nodemailer": "^10.6.3"
